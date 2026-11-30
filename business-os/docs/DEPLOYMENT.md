@@ -6,15 +6,19 @@ BUSINESS OS is a static site (HTML/CSS/JS). Any free static host works. Your bus
 > Important: data entered on one device (or one browser, or one host address) is separate from
 > data on another. Move data with **Settings → Backups → Export / Restore**.
 
-## Option A — GitHub Pages (already prepared)
+## Option A — GitHub Pages (set up)
 
-The repository is public, and a manual deploy workflow is included.
+**Address:** https://dimitrioshaidoulis-netizen.github.io/Illegant-/
 
-1. On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. **Actions → "Business OS — Deploy to GitHub Pages" → Run workflow** (choose the branch).
-3. The URL appears in the run summary, e.g. `https://<user>.github.io/<repo>/`.
-
-Re-run the workflow whenever you want to publish a new version.
+* The workflow `.github/workflows/business-os-pages.yml` runs on every push to the default branch
+  that changes `business-os/`: type-check → tests → build → pushes the build to the `gh-pages`
+  branch. A failing test stops the publish, so a broken build never goes live.
+* GitHub Pages serves the `gh-pages` branch. One-time setting (repository owner):
+  **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `gh-pages`,
+  folder `/ (root)` → Save.**
+* Manual publish: **Actions → "Business OS — Publish to GitHub Pages" → Run workflow**.
+* The site is public (the app's code; the repository is public anyway). Business data is never
+  uploaded — it stays in the browser of each device.
 
 ## Option B — Cloudflare Pages (free, works with private repos too)
 

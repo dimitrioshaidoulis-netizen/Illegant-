@@ -1,22 +1,28 @@
-# Publishes business-os/dist to GitHub Pages. Runs ONLY when started manually
-# (Actions → "Business OS — Deploy to GitHub Pages" → Run workflow).
-# One-time setup: repository Settings → Pages → Source: "GitHub Actions".
-name: Business OS — Deploy to GitHub Pages
+# Publishes BUSINESS OS to GitHub Pages.
+#
+# How it works: on every push to the default branch that touches business-os/, the app is tested,
+# built, and the build is pushed to the `gh-pages` branch. GitHub Pages serves that branch.
+# One-time setup (repository owner): Settings → Pages → Build and deployment →
+#   Source: "Deploy from a branch" · Branch: gh-pages · Folder: / (root) → Save.
+# Live at: https://dimitrioshaidoulis-netizen.github.io/Illegant-/
+# It can also be started manually: Actions → this workflow → Run workflow.
+name: Business OS — Publish to GitHub Pages
 
 on:
+  push:
+    branches: [claude/illegant-shopify-audit-gtqqum]
+    paths: ['business-os/**', '.github/workflows/business-os-pages.yml']
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write # to update the gh-pages branch
 
 concurrency:
   group: business-os-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -29,17 +35,18 @@ jobs:
           cache: npm
           cache-dependency-path: business-os/package-lock.json
       - run: npm ci
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: business-os/dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Push the build to gh-pages
+        working-directory: business-os/dist
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish Business OS from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
