@@ -4,7 +4,7 @@
  *   - CSV column layout (export/import round-trip)
  * Keeping these in one place prevents the three from drifting apart.
  */
-import { isCurrencyCode, parseNumber, DEFAULT_CURRENCY } from './money';
+import { isCurrencyCode, parseNumber, DEFAULT_CURRENCY, type ParseOptions } from './money';
 import { parseDate } from './util';
 import type { CollectionName } from './types';
 
@@ -64,6 +64,7 @@ export const SCHEMAS: Record<CollectionName, Schema> = {
     description: { type: 'string', max: 300, label: 'Περιγραφή' },
     contactId: { type: 'ref', nullable: true, label: 'Επαφή' },
     dealId: { type: 'ref', nullable: true, label: 'Συμφωνία' },
+    projectId: { type: 'ref', nullable: true, label: 'Έργο' },
   },
   calculations: {
     name: { type: 'string', required: true, max: 120, label: 'Όνομα' },
@@ -131,8 +132,13 @@ export const SCHEMAS: Record<CollectionName, Schema> = {
     options: { type: 'text', max: 5000, label: 'Επιλογές' },
     status: { type: 'enum', values: ['pending', 'decided'], default: 'pending', label: 'Κατάσταση' },
     dueDate: { type: 'date', nullable: true, label: 'Προθεσμία' },
+    expected: { type: 'text', max: 5000, label: 'Αναμενόμενο αποτέλεσμα' },
     outcome: { type: 'text', max: 5000, label: 'Τελική απόφαση' },
     decidedAt: { type: 'timestamp', nullable: true, label: 'Αποφασίστηκε' },
+    reviewAt: { type: 'date', nullable: true, label: 'Επανεξέταση' },
+    review: { type: 'text', max: 5000, label: 'Τι έγινε τελικά' },
+    projectId: { type: 'ref', nullable: true, label: 'Έργο' },
+    dealId: { type: 'ref', nullable: true, label: 'Συμφωνία' },
   },
   sources: {
     title: { type: 'string', required: true, max: 300, label: 'Τίτλος' },
@@ -198,6 +204,64 @@ export const SCHEMAS: Record<CollectionName, Schema> = {
     opportunityIds: { type: 'reflist', label: 'Ευκαιρίες' },
     tags: { type: 'tags', label: 'Ετικέτες' },
   },
+  objectives: {
+    title: { type: 'string', required: true, max: 200, label: 'Στόχος' },
+    description: { type: 'text', max: 5000, label: 'Περιγραφή' },
+    status: { type: 'enum', values: ['active', 'achieved', 'dropped'], default: 'active', label: 'Κατάσταση' },
+    startDate: { type: 'date', nullable: true, label: 'Έναρξη' },
+    targetDate: { type: 'date', nullable: true, label: 'Ορίζοντας' },
+    keyResults: {
+      type: 'list',
+      label: 'Μετρήσιμα αποτελέσματα',
+      item: {
+        label: { type: 'string', required: true, max: 160, label: 'Μέτρηση' },
+        unit: { type: 'string', max: 20, label: 'Μονάδα' },
+        start: { type: 'number', required: true, min: -1e12, max: 1e12, label: 'Αφετηρία' },
+        target: { type: 'number', required: true, min: -1e12, max: 1e12, label: 'Στόχος' },
+        current: { type: 'number', required: true, min: -1e12, max: 1e12, label: 'Τρέχουσα τιμή' },
+      },
+    },
+    tags: { type: 'tags', label: 'Ετικέτες' },
+  },
+  projects: {
+    title: { type: 'string', required: true, max: 200, label: 'Έργο' },
+    description: { type: 'text', max: 10000, label: 'Περιγραφή' },
+    status: { type: 'enum', values: ['planned', 'active', 'onhold', 'done', 'cancelled'], default: 'planned', label: 'Κατάσταση' },
+    priority: { type: 'enum', values: ['high', 'normal', 'low'], default: 'normal', label: 'Προτεραιότητα' },
+    objectiveId: { type: 'ref', nullable: true, label: 'Στόχος' },
+    opportunityId: { type: 'ref', nullable: true, label: 'Ευκαιρία' },
+    startDate: { type: 'date', nullable: true, label: 'Έναρξη' },
+    dueDate: { type: 'date', nullable: true, label: 'Προθεσμία' },
+    budget: { type: 'number', nullable: true, min: 0, max: 1e12, label: 'Προϋπολογισμός' },
+    currency: { type: 'currency', label: 'Νόμισμα' },
+    tags: { type: 'tags', label: 'Ετικέτες' },
+  },
+  milestones: {
+    projectId: { type: 'ref', nullable: false, label: 'Έργο' },
+    title: { type: 'string', required: true, max: 200, label: 'Ορόσημο' },
+    dueDate: { type: 'date', nullable: true, label: 'Ημερομηνία' },
+    done: { type: 'bool', label: 'Επιτεύχθηκε' },
+    doneAt: { type: 'timestamp', nullable: true, label: 'Επιτεύχθηκε στις' },
+    notes: { type: 'text', max: 2000, label: 'Σημειώσεις' },
+  },
+  tasks: {
+    title: { type: 'string', required: true, max: 300, label: 'Εργασία' },
+    projectId: { type: 'ref', nullable: true, label: 'Έργο' },
+    status: { type: 'enum', values: ['todo', 'doing', 'done'], default: 'todo', label: 'Κατάσταση' },
+    priority: { type: 'enum', values: ['high', 'normal', 'low'], default: 'normal', label: 'Προτεραιότητα' },
+    dueDate: { type: 'date', nullable: true, label: 'Προθεσμία' },
+    notes: { type: 'text', max: 5000, label: 'Σημειώσεις' },
+    doneAt: { type: 'timestamp', nullable: true, label: 'Ολοκληρώθηκε στις' },
+  },
+  reviews: {
+    weekStart: { type: 'date', required: true, label: 'Εβδομάδα' },
+    rating: rating('Αξιολόγηση εβδομάδας'),
+    wins: { type: 'text', max: 5000, label: 'Επιτυχίες' },
+    challenges: { type: 'text', max: 5000, label: 'Δυσκολίες' },
+    lessons: { type: 'text', max: 5000, label: 'Διδάγματα' },
+    nextFocus: { type: 'text', max: 5000, label: 'Εστίαση επόμενης εβδομάδας' },
+    facts: { type: 'numrecord', label: 'Στοιχεία εβδομάδας' },
+  },
 };
 
 /** Accepts '' or an http(s) URL; a bare domain gets https://. Anything else (javascript:, data:, …) is rejected. */
@@ -220,7 +284,7 @@ export interface ValidationResult<T> {
   errors: Record<string, string>;
 }
 
-function coerceField(spec: FieldSpec, raw: unknown, path: string, errors: Record<string, string>): unknown {
+function coerceField(spec: FieldSpec, raw: unknown, path: string, errors: Record<string, string>, opts: ParseOptions = {}): unknown {
   const empty = raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '');
   switch (spec.type) {
     case 'string':
@@ -235,7 +299,7 @@ function coerceField(spec: FieldSpec, raw: unknown, path: string, errors: Record
         if (spec.required) errors[path] = `Το πεδίο «${spec.label}» είναι υποχρεωτικό.`;
         return spec.nullable ? null : (spec.default ?? 0);
       }
-      const n = parseNumber(raw);
+      const n = parseNumber(raw, opts);
       if (n === null) {
         errors[path] = `Μη έγκυρος αριθμός στο «${spec.label}».`;
         return spec.nullable ? null : 0;
@@ -312,7 +376,7 @@ function coerceField(spec: FieldSpec, raw: unknown, path: string, errors: Record
       return u;
     }
     case 'rating': {
-      const n = empty ? 3 : parseNumber(raw);
+      const n = empty ? 3 : parseNumber(raw, opts);
       if (n === null || !Number.isInteger(n) || n < 1 || n > 5) {
         errors[path] = `Το «${spec.label}» πρέπει να είναι ακέραιος 1–5.`;
         return 3;
@@ -322,7 +386,7 @@ function coerceField(spec: FieldSpec, raw: unknown, path: string, errors: Record
     case 'object': {
       const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
       const out: Record<string, unknown> = {};
-      for (const [k, f] of Object.entries(spec.fields)) out[k] = coerceField(f, src[k], `${path}.${k}`, errors);
+      for (const [k, f] of Object.entries(spec.fields)) out[k] = coerceField(f, src[k], `${path}.${k}`, errors, opts);
       return out;
     }
     case 'list': {
@@ -339,7 +403,7 @@ function coerceField(spec: FieldSpec, raw: unknown, path: string, errors: Record
       return arr.slice(0, 200).map((item, i) => {
         const src = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
         const out: Record<string, unknown> = {};
-        for (const [k, f] of Object.entries(spec.item)) out[k] = coerceField(f, src[k], `${path}.${i}.${k}`, errors);
+        for (const [k, f] of Object.entries(spec.item)) out[k] = coerceField(f, src[k], `${path}.${i}.${k}`, errors, opts);
         return out;
       });
     }
@@ -365,12 +429,12 @@ function coerceField(spec: FieldSpec, raw: unknown, path: string, errors: Record
 }
 
 /** Validates and coerces an untrusted object into a record of `collection` (without base fields). */
-export function validate<T = Record<string, unknown>>(collection: CollectionName, raw: unknown): ValidationResult<T> {
+export function validate<T = Record<string, unknown>>(collection: CollectionName, raw: unknown, opts: ParseOptions = {}): ValidationResult<T> {
   const schema = SCHEMAS[collection];
   const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const errors: Record<string, string> = {};
   const value: Record<string, unknown> = {};
-  for (const [k, spec] of Object.entries(schema)) value[k] = coerceField(spec, src[k], k, errors);
+  for (const [k, spec] of Object.entries(schema)) value[k] = coerceField(spec, src[k], k, errors, opts);
   return { ok: Object.keys(errors).length === 0, value: value as T, errors };
 }
 

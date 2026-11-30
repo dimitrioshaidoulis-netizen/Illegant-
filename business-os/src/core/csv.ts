@@ -75,10 +75,9 @@ export function toCsv<T extends BaseEntity>(collection: CollectionName, rows: T[
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
 
-/** RFC 4180 parser. Detects ',' / ';' / tab from the header line. */
-export function parseCsv(text: string): string[][] {
-  const src = text.replace(/^﻿/, '');
-  const firstLine = src.split(/\r?\n/, 1)[0] ?? '';
+/** Delimiter of the header line: ',' / ';' / tab (outside quotes). */
+export function detectDelimiter(text: string): string {
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const counts = { ',': 0, ';': 0, '\t': 0 } as Record<string, number>;
   let inQ = false;
   for (const ch of firstLine) {
@@ -86,7 +85,13 @@ export function parseCsv(text: string): string[][] {
     else if (!inQ && ch in counts) counts[ch]++;
   }
   const [best, bestCount] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-  const delim = bestCount > 0 ? best : ',';
+  return bestCount > 0 ? best : ',';
+}
+
+/** RFC 4180 parser. Detects ',' / ';' / tab from the header line. */
+export function parseCsv(text: string): string[][] {
+  const src = text.replace(/^﻿/, '');
+  const delim = detectDelimiter(src);
 
   const rows: string[][] = [];
   let row: string[] = [];
@@ -136,6 +141,9 @@ export function fromCsv<T>(collection: CollectionName, text: string): CsvImportR
   if (rows.length === 0) return { records: [], errors: [{ line: 1, messages: ['Το αρχείο είναι κενό.'] }], unknownColumns: [] };
   const header = rows[0].map((h) => h.trim());
   const known = new Set(columnsFor(collection));
+  // Comma- or tab-separated files write decimals with a dot (12.125 is twelve point one two five);
+  // only semicolon files (Greek Excel) use the Greek conventions.
+  const dotDecimal = detectDelimiter(text) !== ';';
   const unknownColumns = header.filter((h) => !known.has(h));
   const records: (Partial<BaseEntity> & T)[] = [];
   const errors: { line: number; messages: string[] }[] = [];
@@ -150,7 +158,7 @@ export function fromCsv<T>(collection: CollectionName, text: string): CsvImportR
         obj[k] = { ...((obj[k] as Record<string, unknown>) ?? {}), [sub]: raw };
       } else obj[k] = raw;
     });
-    const res = validate<T>(collection, obj);
+    const res = validate<T>(collection, obj, { dotDecimal });
     if (!res.ok) {
       errors.push({ line: idx + 2, messages: Object.values(res.errors) });
       return;

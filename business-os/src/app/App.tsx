@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useRoute, useSettings } from './hooks';
-import { Icon, type IconName } from '../ui/icons';
+import { Icon } from '../ui/icons';
+import { NAV, type NavItem } from './nav';
 import { ConfirmHost, Toasts } from '../ui/primitives';
 import { store } from '../core/store';
 import { CommandCenter } from '../modules/command/CommandCenter';
@@ -14,26 +15,15 @@ import { ContactsPage } from '../modules/relationships/ContactsPage';
 import { ContactDetail } from '../modules/relationships/ContactDetail';
 import { SettingsPage } from '../modules/settings/SettingsPage';
 import { MarketPage } from '../modules/market/MarketPage';
+import { ExecutionPage } from '../modules/execution/ExecutionPage';
+import { ObjectiveDetail, ProjectDetail } from '../modules/execution/ExecutionDetail';
+import { MorePage } from './MorePage';
 import { CompetitorDetail, IndustryDetail } from '../modules/market/MarketDetail';
 import { RoadmapPage } from '../modules/roadmap/RoadmapPage';
 
-interface NavItem {
-  path: string;
-  label: string;
-  short: string;
-  icon: IconName;
-}
 
-export const NAV: NavItem[] = [
-  { path: '/', label: 'Κέντρο Ελέγχου', short: 'Κέντρο', icon: 'command' },
-  { path: '/opportunities', label: 'Ευκαιρίες', short: 'Ευκαιρίες', icon: 'opportunity' },
-  { path: '/finance', label: 'Οικονομικά', short: 'Οικονομικά', icon: 'finance' },
-  { path: '/deals', label: 'Συμφωνίες', short: 'Συμφωνίες', icon: 'deal' },
-  { path: '/contacts', label: 'Σχέσεις', short: 'Σχέσεις', icon: 'people' },
-  { path: '/market', label: 'Αγορά & Ανταγωνισμός', short: 'Αγορά', icon: 'market' },
-];
 
-const PLANNED = ['Εκτέλεση & Έργα', 'Κέντρο Γνώσης'];
+const PLANNED = ['Κέντρο Γνώσης'];
 
 function useTheme() {
   const { theme } = useSettings();
@@ -60,6 +50,12 @@ function Page({ route }: { route: string[] }) {
       return b ? <DealDetail id={b} /> : <DealsPage />;
     case 'contacts':
       return b ? <ContactDetail id={b} /> : <ContactsPage />;
+    case 'execution':
+      if (b === 'projects' && c) return <ProjectDetail id={c} />;
+      if (b === 'objectives' && c) return <ObjectiveDetail id={c} />;
+      return <ExecutionPage tab={b} />;
+    case 'more':
+      return <MorePage />;
     case 'market':
       if (b === 'industries' && c) return <IndustryDetail id={c} />;
       if (b === 'competitors' && c) return <CompetitorDetail id={c} />;
@@ -82,6 +78,9 @@ export function App({ storageWarning }: { storageWarning: string | null }) {
   useTheme();
   const route = useRoute();
   const top = '/' + (route[0] ?? '');
+  const { mobileTabs } = useSettings();
+  const tabItems = mobileTabs.map((p) => NAV.find((n) => n.path === p)).filter((n): n is NavItem => !!n);
+  const moreActive = !tabItems.some((n) => n.path === top);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route.join('/')]);
@@ -113,7 +112,7 @@ export function App({ storageWarning }: { storageWarning: string | null }) {
           <a href="#/roadmap" className={top === '/roadmap' ? 'active' : ''}><Icon name="roadmap" /><span>Οδικός χάρτης</span></a>
           <a href="#/settings" className={top === '/settings' ? 'active' : ''}><Icon name="settings" /><span>Ρυθμίσεις & Δεδομένα</span></a>
         </nav>
-        <p className="side-version">1.1 · τοπική αποθήκευση</p>
+        <p className="side-version">1.2 · τοπική αποθήκευση</p>
       </aside>
 
       <main className="main" id="main">
@@ -122,12 +121,16 @@ export function App({ storageWarning }: { storageWarning: string | null }) {
       </main>
 
       <nav className="tabbar" aria-label="Κύρια πλοήγηση">
-        {NAV.map((n) => (
+        {tabItems.map((n) => (
           <a key={n.path} href={'#' + n.path} className={top === n.path ? 'active' : ''} aria-current={top === n.path ? 'page' : undefined}>
             <Icon name={n.icon} size={22} />
             <span>{n.short}</span>
           </a>
         ))}
+        <a href="#/more" className={moreActive ? 'active' : ''} aria-current={top === '/more' ? 'page' : undefined}>
+          <Icon name="more" size={22} />
+          <span>Περισσότερα</span>
+        </a>
       </nav>
       <Toasts />
       <ConfirmHost />

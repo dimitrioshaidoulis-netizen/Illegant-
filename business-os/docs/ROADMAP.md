@@ -35,11 +35,19 @@ Still open from the original Phase 2 list (moved to Phase 2b):
   attachments (stored locally).
 * Relationships: `.ics` export of follow-ups to the iPhone calendar, duplicate detection on import.
 
-## Phase 3 — Business Execution 🗓
+## Phase 3 — Business Execution ✅
 
-* Projects, objectives, tasks, milestones, progress tracking.
-* Decision journal moves here (from the Command Center) with links to projects and deals.
-* Weekly review workflow surfaced in the Command Center.
+* Objectives with measurable key results (start → target, also for reductions).
+* Projects: status, priority, dates, budget vs. spend from linked expenses, schedule health,
+  milestones, linked decisions; can be created from an opportunity.
+* Tasks: quick capture, priorities, due dates, grouped lists (overdue / today / in progress /
+  next 7 days / later / undated), standalone or within a project.
+* Decision journal moved here: expected outcome, review date, actual outcome; links to projects
+  and deals; due reviews surface in the Command Center.
+* Weekly review with an automatic snapshot of the week's facts; focus lines become priorities.
+* Phone navigation: 4 configurable tabs + «Περισσότερα». Details: `docs/EXECUTION.md`.
+
+Open: recurring tasks, task dependencies, timeline (Gantt) view, reminders/notifications.
 
 ## Phase 4 — Knowledge Center 🗓
 

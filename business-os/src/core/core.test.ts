@@ -16,6 +16,15 @@ describe('money', () => {
     expect(parseNumber('1,234.56')).toBe(1234.56);
     expect(parseNumber('12,5')).toBe(12.5);
     expect(parseNumber('12.5')).toBe(12.5);
+    expect(parseNumber('12.50')).toBe(12.5);
+    expect(parseNumber('3.000')).toBe(3000); // Greek thousands separator
+    expect(parseNumber('12.990')).toBe(12990);
+    expect(parseNumber('-1.500')).toBe(-1500);
+    expect(parseNumber('0.125')).toBe(0.125); // leading zero → decimal
+    expect(parseNumber('1234.567')).toBe(1234.567); // 4-digit integer part → decimal
+    expect(parseNumber('3,000')).toBe(3); // a lone comma is always the Greek decimal mark
+    expect(parseNumber('1.075', { dotDecimal: true })).toBe(1.075); // machine-written / FX rate
+    expect(parseNumber('1.234.567', { dotDecimal: true })).toBe(1234567);
     expect(parseNumber('1.234.567')).toBe(1234567);
     expect(parseNumber('€ 99')).toBe(99);
     expect(parseNumber('-3,2')).toBe(-3.2);
@@ -106,6 +115,14 @@ describe('CSV', () => {
     const res = fromCsv<Deal>('deals', toCsv('deals', [full], 'excel-gr'));
     expect(res.records[0]).toEqual(full);
   });
+  it('standard (comma) CSV keeps 3-decimal values; Greek (;) CSV uses Greek rules', () => {
+    const base = { id: 't1', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+    const tx = { ...validate('transactions', { date: '2026-01-01', kind: 'income', amount: 12.125 }).value, ...base };
+    expect(fromCsv('transactions', toCsv('transactions', [tx as never], 'standard')).records[0]).toMatchObject({ amount: 12.125 });
+    expect(fromCsv('transactions', toCsv('transactions', [tx as never], 'excel-gr')).records[0]).toMatchObject({ amount: 12.125 });
+    expect(fromCsv('transactions', 'date;kind;amount\n2026-01-01;income;3.000\n').records[0]).toMatchObject({ amount: 3000 });
+    expect(fromCsv('transactions', 'date,kind,amount\n2026-01-01,income,3.000\n').records[0]).toMatchObject({ amount: 3 });
+  });
   it('reports bad rows with line numbers and imports good ones', () => {
     const res = fromCsv('transactions', 'date,kind,amount\n2026-01-01,income,10\nbad,income,x\n');
     expect(res.records).toHaveLength(1);
@@ -140,7 +157,7 @@ describe('store', () => {
     const c = await s.create('contacts', validate<Omit<Contact, 'id' | 'createdAt' | 'updatedAt'>>('contacts', { name: 'Π' }).value);
     await s.create('interactions', { contactId: c.id, date: '2026-01-01', channel: 'call', summary: 'x', outcome: '' });
     await s.create('followups', { contactId: c.id, dueDate: '2026-01-05', note: 'x', done: false, doneAt: null });
-    const t = await s.create('transactions', { date: '2026-01-01', kind: 'income', amount: 5, currency: 'EUR', category: '', description: '', contactId: c.id, dealId: null });
+    const t = await s.create('transactions', { date: '2026-01-01', kind: 'income', amount: 5, currency: 'EUR', category: '', description: '', contactId: c.id, dealId: null, projectId: null });
     await s.remove('contacts', c.id);
     expect(s.list('interactions')).toHaveLength(0);
     expect(s.list('followups')).toHaveLength(0);
@@ -150,7 +167,7 @@ describe('store', () => {
     const name = 'persist-' + Math.random();
     const a = new Store();
     await a.init(await openIndexedDb(indexedDB, name));
-    await a.create('decisions', { title: 'Άνοιγμα αποθήκης;', context: '', options: '', status: 'pending', dueDate: null, outcome: '', decidedAt: null });
+    await a.create('decisions', { title: 'Άνοιγμα αποθήκης;', context: '', options: '', status: 'pending', dueDate: null, expected: '', outcome: '', decidedAt: null, reviewAt: null, review: '', projectId: null, dealId: null });
     await a.updateSettings({ fxRates: { USD: 0.9 } });
     const b = new Store();
     await b.init(await openIndexedDb(indexedDB, name));
@@ -163,7 +180,7 @@ describe('backup & restore', () => {
   it('replace restore reproduces the dataset exactly (IndexedDB)', async () => {
     const a = await freshStore('idb');
     await a.create('priorities', { title: 'A', horizon: 'week', notes: 'σημείωση', done: false });
-    await a.create('transactions', { date: '2026-03-01', kind: 'income', amount: 99.99, currency: 'EUR', category: 'Πωλήσεις', description: '', contactId: null, dealId: null });
+    await a.create('transactions', { date: '2026-03-01', kind: 'income', amount: 99.99, currency: 'EUR', category: 'Πωλήσεις', description: '', contactId: null, dealId: null, projectId: null });
     const json = JSON.parse(JSON.stringify(buildBackup(a)));
     const b = await freshStore('idb');
     await b.create('priorities', { title: 'to be replaced', horizon: 'week', notes: '', done: false });

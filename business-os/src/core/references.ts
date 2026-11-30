@@ -30,6 +30,13 @@ export const REFERENCES: RefRule[] = [
   { from: 'insights', field: 'competitorIds', kind: 'reflist', to: 'competitors', onDelete: 'remove' },
   { from: 'insights', field: 'sourceIds', kind: 'reflist', to: 'sources', onDelete: 'remove' },
   { from: 'competitors', field: 'prices', subfield: 'sourceId', kind: 'listref', to: 'sources', onDelete: 'nullify' },
+  { from: 'projects', field: 'objectiveId', kind: 'ref', to: 'objectives', onDelete: 'nullify' },
+  { from: 'projects', field: 'opportunityId', kind: 'ref', to: 'opportunities', onDelete: 'nullify' },
+  { from: 'milestones', field: 'projectId', kind: 'ref', to: 'projects', onDelete: 'cascade' },
+  { from: 'tasks', field: 'projectId', kind: 'ref', to: 'projects', onDelete: 'cascade' },
+  { from: 'decisions', field: 'projectId', kind: 'ref', to: 'projects', onDelete: 'nullify' },
+  { from: 'decisions', field: 'dealId', kind: 'ref', to: 'deals', onDelete: 'nullify' },
+  { from: 'transactions', field: 'projectId', kind: 'ref', to: 'projects', onDelete: 'nullify' },
 ];
 
 type Data = { [K in CollectionName]: CollectionMap[K][] };

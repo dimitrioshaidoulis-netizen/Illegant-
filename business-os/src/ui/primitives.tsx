@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from './icons';
-import { CURRENCIES } from '../core/money';
+import { CURRENCIES, parseNumber } from '../core/money';
+
+const plainNf = new Intl.NumberFormat('el-GR', { useGrouping: false, maximumFractionDigits: 6 });
+const plainNumber = (n: number) => plainNf.format(n);
 
 /* ---------------- Buttons ---------------- */
 
@@ -57,9 +60,13 @@ export function TextInput({ label, error, hint, className, value, onChange, type
 }
 
 /** Numeric text input: keeps what the user types ("12,5"); the schema parses it on save. */
-export function NumberInput({ label, error, hint, className, value, onChange, suffix, placeholder, required }: Common & { value: string; onChange: (v: string) => void; suffix?: string; placeholder?: string; required?: boolean }) {
+export function NumberInput({ label, error, hint, className, value, onChange, suffix, placeholder, required, dotDecimal }: Common & { value: string; onChange: (v: string) => void; suffix?: string; placeholder?: string; required?: boolean; dotDecimal?: boolean }) {
+  // A dot is ambiguous (decimal or thousands); show how it was read — without digit grouping,
+  // so «3.000» shows as «3000» and «1.5» as «1,5» and the reading can't look like the input.
+  const parsed = value.includes('.') ? parseNumber(value, { dotDecimal }) : null;
+  const shown = parsed !== null ? <>Ερμηνεύεται ως <strong>{plainNumber(parsed)}</strong>{hint ? <> · {hint}</> : null}</> : hint;
   return (
-    <Field label={label + (required ? ' *' : '')} error={error} hint={hint} className={className}>
+    <Field label={label + (required ? ' *' : '')} error={error} hint={shown} className={className}>
       {(id) => (
         <div className="input-affix">
           <input id={id} className="input num" type="text" inputMode="decimal" value={value} placeholder={placeholder ?? '0'} aria-invalid={!!error} onChange={(e) => onChange(e.target.value)} />

@@ -8,7 +8,7 @@
 import { COLLECTIONS, type CollectionName } from './types';
 
 export const DB_NAME = 'business-os';
-export const DB_VERSION = 2; // v2: Market Intelligence stores (sources, industries, competitors, insights)
+export const DB_VERSION = 3; // v2: Market Intelligence stores · v3: Business Execution stores
 export type StoreName = CollectionName | 'activity';
 export const DATA_STORES: StoreName[] = [...COLLECTIONS, 'activity'];
 

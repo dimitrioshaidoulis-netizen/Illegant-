@@ -1,5 +1,38 @@
 # Quality control
 
+## Phase 3 — Business Execution (1.2)
+
+| Check | Result |
+|---|---|
+| Type-check | ✅ no errors |
+| Unit tests | ✅ 89 / 89 (19 new execution tests, 1 new CSV dialect test, 9 new parsing assertions) |
+| End-to-end | ✅ 120 / 120 checks, stable across repeated runs (14 new execution checks, 3 tab-bar checks, overflow checks on 9 new screens in light & dark) |
+| Dependencies | no new dependencies |
+
+Verified through the UI: key result 750 of 0 → 3.000 = 25 %, updated inline to 50 %; 1 of 4 tasks
+at 50 % of the schedule → «Σε κίνδυνο», 2 of 4 → «Εντός πλάνου»; 250 € linked expense = 25 % of a
+1.000 € budget; a decision's expected outcome is shown at review time and the reviewed decision
+leaves the due list; the weekly review counts the 2 completed tasks and turns two focus lines into
+weekly priorities; the phone tab bar has 4 modules + More and follows the chosen modules.
+
+### Bug found and fixed in Phase 3: «3.000» was read as 3
+While testing key results I typed a target the Greek way («3.000») and it was stored as **3**.
+Since 1.0 a single dot was always a decimal point. In a Greek-locale app that silently corrupts
+amounts like 1.500 or 12.990. Now a single dot followed by exactly three digits after a non-zero
+integer part is a thousands separator; «12.5», «12.50», «0.125» stay decimals; a lone comma is
+always the decimal mark. Number fields containing a dot now show how the value was read, without
+digit grouping so it cannot look like the input («Ερμηνεύεται ως 3000»). Machine-written numbers
+keep a dot as the decimal point: standard comma-separated CSV imports (so an exported 12.125 does
+not come back as 12125 — covered by a round-trip test) and exchange rates (1.075). **Existing data is not changed**: amounts entered in 1.0/1.1 with a
+Greek-style dot thousands separator (e.g. «1.500» meaning 1500) were stored as 1.5 and should be
+checked — search for unusually small amounts in Finance, Deals and Opportunities.
+
+Phase 3 limitations
+* Progress counts items, not effort or duration.
+* The linear schedule model is a simple yardstick; it does not know about planned slow starts.
+* No recurring tasks, dependencies, timeline view or notifications yet.
+* Weekly-review facts are a snapshot; editing an old review does not recompute them.
+
 ## Phase 2 — Market Intelligence (1.1)
 
 | Check | Result |

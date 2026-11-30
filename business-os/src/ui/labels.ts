@@ -1,4 +1,5 @@
 /** Greek labels for enumerations — the single source for UI wording of stored codes. */
+import type { ObjectiveStatus, Priority3, ProjectStatus, TaskStatus } from '../core/types';
 import type { Confidence, IndustryStatus, InsightKind, Positioning, SourceKind, TrendDirection } from '../core/types';
 import type { CalculatorKind, ContactKind, DealStatus, InteractionChannel, OpportunityRatings, OpportunityStatus, PriorityHorizon } from '../core/types';
 
@@ -42,6 +43,7 @@ export const COLLECTION_LABEL: Record<string, string> = {
   opportunities: 'Ευκαιρίες', transactions: 'Κινήσεις', calculations: 'Υπολογισμοί', deals: 'Συμφωνίες', contacts: 'Επαφές',
   interactions: 'Επικοινωνίες', followups: 'Υπενθυμίσεις', priorities: 'Προτεραιότητες', decisions: 'Αποφάσεις', system: 'Σύστημα',
   sources: 'Πηγές', industries: 'Κλάδοι', competitors: 'Ανταγωνιστές', insights: 'Τάσεις & ευρήματα',
+  objectives: 'Στόχοι', projects: 'Έργα', milestones: 'Ορόσημα', tasks: 'Εργασίες', reviews: 'Ανασκοπήσεις',
 };
 
 export const ACTION_LABEL: Record<string, string> = {
@@ -59,3 +61,13 @@ export const POSITIONING: Record<Positioning, string> = { unknown: 'Άγνωστ
 export const INSIGHT_KIND: Record<InsightKind, string> = { trend: 'Τάση', insight: 'Εύρημα' };
 export const DIRECTION: Record<TrendDirection, string> = { rising: 'Ανοδική', stable: 'Σταθερή', declining: 'Πτωτική', na: '—' };
 export const CONFIDENCE: Record<Confidence, string> = { low: 'Χαμηλή', medium: 'Μέτρια', high: 'Υψηλή' };
+
+/* ---------- Business Execution ---------- */
+export const PROJECT_STATUS: Record<ProjectStatus, string> = { planned: 'Σχεδιασμός', active: 'Σε εξέλιξη', onhold: 'Σε αναμονή', done: 'Ολοκληρώθηκε', cancelled: 'Ακυρώθηκε' };
+export const PRIORITY: Record<Priority3, string> = { high: 'Υψηλή', normal: 'Κανονική', low: 'Χαμηλή' };
+export const TASK_STATUS: Record<TaskStatus, string> = { todo: 'Προς υλοποίηση', doing: 'Σε εξέλιξη', done: 'Ολοκληρώθηκε' };
+export const OBJECTIVE_STATUS: Record<ObjectiveStatus, string> = { active: 'Ενεργός', achieved: 'Επιτεύχθηκε', dropped: 'Εγκαταλείφθηκε' };
+export const HEALTH: Record<string, [string, 'pos' | 'neg' | 'warn' | 'neutral' | 'accent']> = {
+  done: ['Ολοκληρώθηκε', 'pos'], closed: ['Κλειστό', 'neutral'], overdue: ['Εκπρόθεσμο', 'neg'], 'at-risk': ['Σε κίνδυνο', 'warn'],
+  'on-track': ['Εντός πλάνου', 'accent'], 'no-dates': ['Χωρίς ημερομηνίες', 'neutral'], unmeasured: ['Χωρίς εργασίες', 'neutral'],
+};

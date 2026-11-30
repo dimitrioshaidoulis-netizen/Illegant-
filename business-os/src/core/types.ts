@@ -72,6 +72,8 @@ export interface Transaction extends BaseEntity {
   description: string;
   contactId: string | null;
   dealId: string | null;
+  /** Optional link to a project (Business Execution) — expenses count against its budget. */
+  projectId: string | null;
 }
 
 export type CalculatorKind = 'profit' | 'breakeven' | 'roi' | 'cashflow' | 'pricing' | 'scenarios';
@@ -251,8 +253,86 @@ export interface Decision extends BaseEntity {
   options: string;
   status: DecisionStatus;
   dueDate: string | null;
+  /** What you expect to happen if you decide this way — written before the outcome is known. */
+  expected: string;
   outcome: string;
   decidedAt: string | null;
+  /** When to look back at the decision, and what actually happened / what was learned. */
+  reviewAt: string | null;
+  review: string;
+  projectId: string | null;
+  dealId: string | null;
+}
+
+/* ---------- Business Execution ---------- */
+
+export interface KeyResult {
+  label: string;
+  unit: string;
+  start: number;
+  target: number;
+  current: number;
+}
+
+export type ObjectiveStatus = 'active' | 'achieved' | 'dropped';
+
+export interface Objective extends BaseEntity {
+  title: string;
+  description: string;
+  status: ObjectiveStatus;
+  startDate: string | null;
+  targetDate: string | null;
+  keyResults: KeyResult[];
+  tags: string[];
+}
+
+export type ProjectStatus = 'planned' | 'active' | 'onhold' | 'done' | 'cancelled';
+export type Priority3 = 'high' | 'normal' | 'low';
+
+export interface Project extends BaseEntity {
+  title: string;
+  description: string;
+  status: ProjectStatus;
+  priority: Priority3;
+  objectiveId: string | null;
+  opportunityId: string | null;
+  startDate: string | null;
+  dueDate: string | null;
+  budget: number | null;
+  currency: string;
+  tags: string[];
+}
+
+export interface Milestone extends BaseEntity {
+  projectId: string;
+  title: string;
+  dueDate: string | null;
+  done: boolean;
+  doneAt: string | null;
+  notes: string;
+}
+
+export type TaskStatus = 'todo' | 'doing' | 'done';
+
+export interface Task extends BaseEntity {
+  title: string;
+  projectId: string | null;
+  status: TaskStatus;
+  priority: Priority3;
+  dueDate: string | null;
+  notes: string;
+  doneAt: string | null;
+}
+
+/** A weekly review. `facts` is a snapshot computed from the data when the review was saved. */
+export interface WeeklyReview extends BaseEntity {
+  weekStart: string; // Monday, YYYY-MM-DD
+  rating: Rating; // how the week went, 1..5
+  wins: string;
+  challenges: string;
+  lessons: string;
+  nextFocus: string;
+  facts: Record<string, number>;
 }
 
 /* ---------- Activity log ---------- */
@@ -284,6 +364,11 @@ export interface CollectionMap {
   industries: Industry;
   competitors: Competitor;
   insights: MarketInsight;
+  objectives: Objective;
+  projects: Project;
+  milestones: Milestone;
+  tasks: Task;
+  reviews: WeeklyReview;
 }
 
 export type CollectionName = keyof CollectionMap;
@@ -302,7 +387,25 @@ export const COLLECTIONS: CollectionName[] = [
   'industries',
   'competitors',
   'insights',
+  'objectives',
+  'projects',
+  'milestones',
+  'tasks',
+  'reviews',
 ];
+
+/* ---------- Navigation ---------- */
+
+/** Top-level module routes (order = sidebar order). */
+export const MODULE_PATHS = ['/', '/execution', '/opportunities', '/finance', '/deals', '/contacts', '/market'] as const;
+export const DEFAULT_MOBILE_TABS = ['/', '/execution', '/finance', '/deals'];
+
+/** Exactly four distinct known module paths; anything else falls back to the defaults. */
+export function sanitizeMobileTabs(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_MOBILE_TABS];
+  const ok = [...new Set(raw.filter((p): p is string => typeof p === 'string' && (MODULE_PATHS as readonly string[]).includes(p)))];
+  return ok.length === 4 ? ok : [...DEFAULT_MOBILE_TABS];
+}
 
 /* ---------- Settings ---------- */
 
@@ -316,4 +419,6 @@ export interface Settings {
   /** Relative weights for opportunity criteria (any non-negative numbers; normalised at use). */
   scoringWeights: Record<keyof OpportunityRatings, number>;
   lastBackupAt: string | null;
+  /** The four module paths shown in the phone tab bar (the fifth slot is always «Περισσότερα»). */
+  mobileTabs: string[];
 }

@@ -15,6 +15,8 @@ import { DEFAULT_CURRENCY } from './money';
 import { nowIso, uuid } from './util';
 import {
   COLLECTIONS,
+  DEFAULT_MOBILE_TABS,
+  sanitizeMobileTabs,
   type Activity,
   type ActivityAction,
   type BaseEntity,
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fxRates: {},
   scoringWeights: { ...DEFAULT_WEIGHTS },
   lastBackupAt: null,
+  mobileTabs: [...DEFAULT_MOBILE_TABS],
 };
 
 export class ValidationError extends Error {
@@ -63,7 +66,7 @@ export class Store {
     for (const c of COLLECTIONS) (this.data as Record<string, unknown[]>)[c] = await backend.getAll(c);
     this.activity = (await backend.getAll<Activity>('activity')).sort((a, b) => b.at.localeCompare(a.at));
     const s = await backend.getMeta<Partial<Settings>>('settings');
-    this.settings = { ...DEFAULT_SETTINGS, ...(s ?? {}), scoringWeights: { ...DEFAULT_WEIGHTS, ...(s?.scoringWeights ?? {}) } };
+    this.settings = { ...DEFAULT_SETTINGS, ...(s ?? {}), scoringWeights: { ...DEFAULT_WEIGHTS, ...(s?.scoringWeights ?? {}) }, mobileTabs: sanitizeMobileTabs(s?.mobileTabs) };
     this.ready = true;
     this.emit();
   }

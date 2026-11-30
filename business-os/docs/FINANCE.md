@@ -14,7 +14,7 @@ page ever disagree, that is a bug.
 | Ratios | Returned as fractions (`0.25` → shown as `25,0 %`). |
 | Undefined results | `null`, shown as `—`. Never `0`, `Infinity` or `NaN` (e.g. margin on zero revenue). |
 | Percent inputs | Typed as percents in the UI (`24` → 24 %), converted to fractions before calculation. |
-| Input parsing | Greek (`1.234,56`) and international (`1,234.56`) notation are both accepted. A single `.` is a decimal point (that is what phone keypads produce); several `.` are thousands separators. |
+| Input parsing | Greek (`1.234,56`) and international (`1,234.56`) notation are both accepted. A lone `,` is the decimal mark. A single `.` followed by exactly three digits after a non-zero integer part (`3.000`, `12.990`) is a thousands separator (Greek convention); any other single `.` (`12.5`, `0.125`) is a decimal point. Fields containing a dot show how the value was read. (Changed in 1.2 — 1.0/1.1 read `3.000` as 3.) |
 
 ## Multi-currency
 

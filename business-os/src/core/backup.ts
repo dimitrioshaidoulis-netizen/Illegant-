@@ -12,10 +12,10 @@ import { DEFAULT_SETTINGS, type Store } from './store';
 import { validate, validBase } from './schema';
 import { isCurrencyCode } from './money';
 import { DEFAULT_WEIGHTS } from '../finance/scoring';
-import { COLLECTIONS, type Activity, type CollectionMap, type CollectionName, type Settings } from './types';
+import { COLLECTIONS, sanitizeMobileTabs, type Activity, type CollectionMap, type CollectionName, type Settings } from './types';
 
 export const BACKUP_APP = 'business-os';
-export const BACKUP_FORMAT = 2; // 2: adds Market Intelligence collections; format-1 files still restore
+export const BACKUP_FORMAT = 3; // 2: Market Intelligence · 3: Business Execution; older formats still restore
 const PBKDF2_ITERATIONS = 310_000;
 
 type Data = { [K in CollectionName]: CollectionMap[K][] };
@@ -124,6 +124,7 @@ function sanitizeSettings(raw: unknown): Settings {
     fxRates: fx,
     scoringWeights: weights,
     lastBackupAt: typeof s.lastBackupAt === 'string' ? s.lastBackupAt : null,
+    mobileTabs: sanitizeMobileTabs(s.mobileTabs),
   };
 }
 

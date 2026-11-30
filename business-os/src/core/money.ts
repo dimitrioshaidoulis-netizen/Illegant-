@@ -74,10 +74,20 @@ export function formatPercent(ratio: number | null | undefined, dp = 1): string 
  * Parses user-typed numbers in Greek or international notation.
  *   "1.234,56" → 1234.56   "1,234.56" → 1234.56   "12,5" → 12.5   "12.5" → 12.5
  *   "1.234.567" → 1234567  "€ 99" → 99            "-3,2" → -3.2
- * A single "." is treated as a decimal point (that is what phone keypads produce);
- * several "." with no "," are thousands separators. Returns null for empty / invalid input.
+ * Dots without a comma:
+ *   - several dots ("1.234.567") are thousands separators;
+ *   - a single dot followed by EXACTLY three digits with a non-zero integer part ("3.000",
+ *     "12.990") is a thousands separator — the Greek convention this app is used in;
+ *   - any other single dot ("12.5", "12.50", "0.125") is a decimal point.
+ * With { dotDecimal: true } a single dot is always a decimal point (for machine-written numbers).
+ * Returns null for empty / invalid input.
  */
-export function parseNumber(input: unknown): number | null {
+export interface ParseOptions {
+  /** Treat a single dot as a decimal point always (machine-written numbers: standard CSV, FX rates). */
+  dotDecimal?: boolean;
+}
+
+export function parseNumber(input: unknown, opts: ParseOptions = {}): number | null {
   if (typeof input === 'number') return Number.isFinite(input) ? input : null;
   if (typeof input !== 'string') return null;
   let s = input.trim().replace(/[\s  €$£%]/g, '').replace(/[A-Za-z]{3}$/, '');
@@ -93,7 +103,7 @@ export function parseNumber(input: unknown): number | null {
     s = commas > 1 ? s.replace(/,/g, '') : s.replace(',', '.');
   } else if (lastDot >= 0) {
     const dots = s.split('.').length - 1;
-    if (dots > 1) s = s.replace(/\./g, '');
+    if (dots > 1 || (!opts.dotDecimal && /^-?[1-9]\d{0,2}\.\d{3}$/.test(s))) s = s.replace(/\./g, '');
   }
   if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
   const n = Number(s);

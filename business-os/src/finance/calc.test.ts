@@ -189,7 +189,7 @@ describe('opportunity scoring', () => {
 
 describe('ledger', () => {
   const tx = (date: string, kind: 'income' | 'expense', amount: number, currency = 'EUR', category = ''): Transaction => ({
-    id: date + amount + kind, createdAt: '', updatedAt: '', date, kind, amount, currency, category, description: '', contactId: null, dealId: null,
+    id: date + amount + kind, createdAt: '', updatedAt: '', date, kind, amount, currency, category, description: '', contactId: null, dealId: null, projectId: null,
   });
   const fx = { baseCurrency: 'EUR', rates: { USD: 0.9 } };
   const txs = [tx('2026-10-05', 'income', 1000.1), tx('2026-10-06', 'income', 0.2), tx('2026-10-20', 'expense', 400, 'EUR', 'Ενοίκιο'), tx('2026-11-01', 'income', 100, 'USD'), tx('2026-11-02', 'expense', 50, 'GBP'), tx('2026-11-03', 'expense', 100, 'EUR', 'Ενοίκιο')];

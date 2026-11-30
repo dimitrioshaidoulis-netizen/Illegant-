@@ -3,12 +3,16 @@ import { useCollection, useForm, useSettings, useStoreVersion } from '../../app/
 import { deleteRecord, saveRecord } from '../../app/actions';
 import { store } from '../../core/store';
 import { formatMoney, formatNumber, formatPercent, sumMoney, toBase } from '../../core/money';
-import { formatDateTime, relativeDay, todayIso, formatDate } from '../../core/util';
+import { addDays, formatDateTime, relativeDay, todayIso } from '../../core/util';
 import { periodTotals } from '../../finance/ledger';
 import { dealMetrics } from '../../finance/deal';
 import { opportunityScore } from '../../finance/scoring';
-import type { Decision, Priority, PriorityHorizon } from '../../core/types';
-import { Badge, Button, DateInput, Empty, PageHeader, Section, Segmented, Sheet, Stat, TextArea, TextInput, toast, toastError } from '../../ui/primitives';
+import type { Decision, Priority, PriorityHorizon, Task, WeeklyReview } from '../../core/types';
+import { focusLines, taskBuckets, weekStart } from '../../execution/progress';
+import { DecideSheet, DecisionForm, DecisionReviewSheet, ReviewSheet, TaskForm } from '../execution/forms';
+import { QuickAddTask, TaskRow } from '../execution/shared';
+import { DecisionList } from '../execution/ExecutionPage';
+import { Badge, Button, Empty, PageHeader, Section, Segmented, Sheet, Stat, TextArea, TextInput, toast, toastError } from '../../ui/primitives';
 import { Icon } from '../../ui/icons';
 import { ACTION_LABEL, COLLECTION_LABEL, HORIZON } from '../../ui/labels';
 
@@ -60,8 +64,21 @@ export function CommandCenter() {
   const [priorityForm, setPriorityForm] = useState<Priority | 'new' | null>(null);
   const [decisionForm, setDecisionForm] = useState<Decision | 'new' | null>(null);
   const [deciding, setDeciding] = useState<Decision | null>(null);
+  const [reviewing, setReviewing] = useState<Decision | null>(null);
+  const [taskEdit, setTaskEdit] = useState<Task | null>(null);
+  const [review, setReview] = useState<{ week: string; r: WeeklyReview | null } | null>(null);
+  const tasks = useCollection('tasks');
+  const reviews = useCollection('reviews');
+  const tb = useMemo(() => taskBuckets(tasks, today), [tasks, today]);
+  const focusTasks = [...tb.overdue, ...tb.today, ...tb.doing];
+  const dueReviews = decisions.filter((d) => d.status === 'decided' && !!d.reviewAt && d.reviewAt <= today);
+  const thisWeek = weekStart(today);
+  const lastWeek = weekStart(addDays(thisWeek, -7));
+  const currentReview = reviews.find((r) => r.weekStart === thisWeek);
+  // Nudge for last week only if the user has started doing reviews and skipped it.
+  const lastReviewMissing = !currentReview && reviews.length > 0 && !reviews.some((r) => r.weekStart === lastWeek);
 
-  const isEmpty = txs.length + deals.length + opps.length + contacts.length + priorities.length + decisions.length === 0;
+  const isEmpty = txs.length + deals.length + opps.length + contacts.length + priorities.length + decisions.length + tasks.length === 0;
 
   return (
     <div className="page">
@@ -101,37 +118,32 @@ export function CommandCenter() {
           <PriorityList items={priorities} onEdit={setPriorityForm} />
         </Section>
 
-        <Section title="Αποφάσεις σε εκκρεμότητα" action={<Button size="sm" variant="plain" icon="plus" onClick={() => setDecisionForm('new')}>Νέα</Button>}>
-          {pending.length === 0 ? (
-            <Empty title="Καμία εκκρεμής απόφαση" text="Καταγράψτε αποφάσεις που πρέπει να πάρετε, με πλαίσιο και επιλογές." />
+        <Section title="Αποφάσεις" action={<Button size="sm" variant="plain" icon="plus" onClick={() => setDecisionForm('new')}>Νέα</Button>} footnote={<a href="#/execution/decisions">Ημερολόγιο αποφάσεων →</a>}>
+          {pending.length + dueReviews.length === 0 ? (
+            <Empty title="Καμία εκκρεμής απόφαση" text="Καταγράψτε αποφάσεις με πλαίσιο, επιλογές και αναμενόμενο αποτέλεσμα." action={<Button size="sm" icon="plus" onClick={() => setDecisionForm('new')}>Νέα απόφαση</Button>} />
           ) : (
-            <ul className="list">
-              {pending.map((d) => (
-                <li key={d.id} className="row">
-                  <button className="row-main" onClick={() => setDecisionForm(d)}>
-                    <span className="row-title">{d.title}</span>
-                    <span className="row-sub">{d.dueDate ? <span className={d.dueDate < today ? 'tone-neg' : ''}>Προθεσμία {relativeDay(d.dueDate, today)}</span> : 'Χωρίς προθεσμία'}</span>
-                  </button>
-                  <Button size="sm" onClick={() => setDeciding(d)}>Απόφαση</Button>
-                </li>
-              ))}
-            </ul>
+            <DecisionList items={[...pending, ...dueReviews]} onOpen={setDecisionForm} onDecide={setDeciding} onReview={setReviewing} />
           )}
-          {decisions.some((d) => d.status === 'decided') && (
-            <details className="disclosure">
-              <summary>Ημερολόγιο αποφάσεων ({decisions.filter((d) => d.status === 'decided').length})</summary>
-              <ul className="list">
-                {decisions.filter((d) => d.status === 'decided').sort((a, b) => (b.decidedAt ?? '').localeCompare(a.decidedAt ?? '')).map((d) => (
-                  <li key={d.id} className="row">
-                    <button className="row-main" onClick={() => setDecisionForm(d)}>
-                      <span className="row-title">{d.title}</span>
-                      <span className="row-sub">{d.outcome || '—'} · {d.decidedAt ? formatDate(d.decidedAt.slice(0, 10)) : ''}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
+        </Section>
+
+        <Section title="Εργασίες" action={<a className="link-sm" href="#/execution/tasks">Όλες</a>}>
+          <div className="card">
+            <QuickAddTask dueDate={today} placeholder="Εργασία για σήμερα…" />
+            {focusTasks.length === 0 ? <p className="muted pad">{tasks.length ? 'Τίποτα εκπρόθεσμο ή για σήμερα.' : 'Γράψτε μια εργασία και πατήστε Enter.'}</p> : (
+              <ul className="list">{focusTasks.slice(0, 7).map((t) => <TaskRow key={t.id} t={t} onOpen={() => setTaskEdit(t)} />)}</ul>
+            )}
+            {focusTasks.length > 7 && <a className="link-sm pad" href="#/execution/tasks">+{focusTasks.length - 7} ακόμη</a>}
+          </div>
+        </Section>
+
+        <Section title="Εβδομαδιαία ανασκόπηση" action={<a className="link-sm" href="#/execution/reviews">Ιστορικό</a>}>
+          <div className="card review-card">
+            <div>
+              <p className="row-title">{currentReview ? 'Ολοκληρώθηκε για αυτή την εβδομάδα' : lastReviewMissing ? 'Η προηγούμενη εβδομάδα δεν έχει ανασκόπηση' : 'Η ανασκόπηση αυτής της εβδομάδας εκκρεμεί'}</p>
+              <p className="muted small">{currentReview ? '★'.repeat(currentReview.rating) + (focusLines(currentReview.nextFocus)[0] ? ` · ${focusLines(currentReview.nextFocus)[0].slice(0, 50)}` : '') : 'Τα γεγονότα της εβδομάδας συμπληρώνονται αυτόματα.'}</p>
+            </div>
+            <Button variant={currentReview ? 'secondary' : 'primary'} onClick={() => setReview(currentReview ? { week: thisWeek, r: currentReview } : { week: lastReviewMissing ? lastWeek : thisWeek, r: null })}>{currentReview ? 'Προβολή' : 'Έναρξη'}</Button>
+          </div>
         </Section>
 
         <Section title="Υπενθυμίσεις επικοινωνίας" action={<a className="link-sm" href="#/contacts">Όλες οι επαφές</a>}>
@@ -180,8 +192,11 @@ export function CommandCenter() {
       </div>
 
       <PriorityForm item={priorityForm} onClose={() => setPriorityForm(null)} />
-      <DecisionForm item={decisionForm} onClose={() => setDecisionForm(null)} />
-      <DecideSheet item={deciding} onClose={() => setDeciding(null)} />
+      {decisionForm && <DecisionForm editing={decisionForm === 'new' ? null : decisionForm} onClose={() => setDecisionForm(null)} />}
+      {deciding && <DecideSheet item={deciding} onClose={() => setDeciding(null)} />}
+      {reviewing && <DecisionReviewSheet item={reviewing} onClose={() => setReviewing(null)} />}
+      {taskEdit && <TaskForm editing={taskEdit} onClose={() => setTaskEdit(null)} />}
+      {review && <ReviewSheet weekStartIso={review.week} editing={review.r} onClose={() => setReview(null)} />}
     </div>
   );
 }
@@ -247,54 +262,3 @@ function PriorityFormInner({ editing, onClose }: { editing: Priority | null; onC
   );
 }
 
-function DecisionForm({ item, onClose }: { item: Decision | 'new' | null; onClose: () => void }) {
-  const editing = item && item !== 'new' ? item : null;
-  return item ? <DecisionFormInner key={editing?.id ?? 'new'} editing={editing} onClose={onClose} /> : null;
-}
-
-function DecisionFormInner({ editing, onClose }: { editing: Decision | null; onClose: () => void }) {
-  const f = useForm({
-    title: editing?.title ?? '', context: editing?.context ?? '', options: editing?.options ?? '', status: editing?.status ?? 'pending',
-    dueDate: editing?.dueDate ?? '', outcome: editing?.outcome ?? '', decidedAt: editing?.decidedAt ?? null,
-  });
-  const save = async () => (await saveRecord('decisions', editing?.id ?? null, f.values, f.setErrors)) && onClose();
-  return (
-    <Sheet open onClose={onClose} title={editing ? 'Απόφαση' : 'Νέα απόφαση'} footer={
-      <>
-        {editing && <Button variant="danger" icon="trash" aria-label="Διαγραφή" onClick={async () => (await deleteRecord('decisions', editing.id, editing.title)) && onClose()} />}
-        <span className="spacer" />
-        <Button onClick={onClose}>Άκυρο</Button>
-        <Button variant="primary" onClick={save}>Αποθήκευση</Button>
-      </>
-    }>
-      <form className="form" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <TextInput label="Τι πρέπει να αποφασιστεί" required value={f.values.title} onChange={(v) => f.set('title', v)} error={f.errors.title} />
-        <TextArea label="Πλαίσιο" value={f.values.context} onChange={(v) => f.set('context', v)} placeholder="Γιατί τίθεται τώρα, τι διακυβεύεται" />
-        <TextArea label="Επιλογές" value={f.values.options} onChange={(v) => f.set('options', v)} placeholder="Α) … Β) … Γ) …" />
-        <DateInput label="Προθεσμία" value={f.values.dueDate ?? ''} onChange={(v) => f.set('dueDate', v)} error={f.errors.dueDate} />
-        {editing?.status === 'decided' && <TextArea label="Τελική απόφαση" value={f.values.outcome} onChange={(v) => f.set('outcome', v)} />}
-        <button type="submit" hidden />
-      </form>
-    </Sheet>
-  );
-}
-
-function DecideSheet({ item, onClose }: { item: Decision | null; onClose: () => void }) {
-  const [outcome, setOutcome] = useState('');
-  if (!item) return null;
-  const save = async () => {
-    if (!outcome.trim()) return toast('Γράψτε την απόφαση', 'error');
-    const ok = await saveRecord('decisions', item.id, { status: 'decided', outcome, decidedAt: new Date().toISOString() }, () => undefined);
-    if (ok) {
-      setOutcome('');
-      onClose();
-    }
-  };
-  return (
-    <Sheet open onClose={onClose} title="Καταγραφή απόφασης" footer={<><Button onClick={onClose}>Άκυρο</Button><Button variant="primary" onClick={save}>Καταγραφή</Button></>}>
-      <p className="muted">{item.title}</p>
-      {item.options && <p className="pre">{item.options}</p>}
-      <TextArea label="Τι αποφασίστηκε και γιατί" rows={4} value={outcome} onChange={setOutcome} />
-    </Sheet>
-  );
-}

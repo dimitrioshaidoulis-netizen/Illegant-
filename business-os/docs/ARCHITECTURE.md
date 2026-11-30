@@ -14,7 +14,8 @@ index.html ─ main.tsx ─ App (shell, hash router)
    deals
    relationships
    market
-   settings, roadmap
+   execution
+   settings, roadmap, more (phone)
           │
           ▼
    core/  ── store.ts (repository: cache + validation + activity log + cascades)
@@ -26,6 +27,7 @@ index.html ─ main.tsx ─ App (shell, hash router)
           ── money.ts, util.ts, types.ts
    finance/ ─ calc.ts, deal.ts, scoring.ts, ledger.ts (pure functions, fully tested)
    market/  ─ analysis.ts (price benchmark, evidence quality, landscape; pure, tested)
+   execution/ ─ progress.ts (project/objective progress, schedule health, budget, weekly facts; pure, tested)
 ```
 
 Dependencies flow downward only: `finance/` and `core/` never import from `ui/` or `modules/`.
@@ -117,12 +119,20 @@ Chart colours come from a CVD-validated categorical pair.
 | `industries` | Industry profiles |
 | `competitors` | Competitors, positioning, threat, dated price observations, linked opportunities |
 | `insights` | Market trends and commercial insights with sources, confidence, impact, links |
+| `objectives` | Objectives with key results (start / target / current) |
+| `projects` | Projects: status, priority, dates, budget, links to objective and opportunity |
+| `milestones` | Dated milestones of a project |
+| `tasks` | Tasks, standalone or in a project |
+| `reviews` | Weekly reviews with a stored snapshot of the week's facts |
+
+Phase 3 also added `projectId` to transactions and decisions, and `expected`, `reviewAt`, `review`,
+`dealId` to decisions; settings gained `mobileTabs`.
 | `activity` | Last 500 create/update/delete/import/restore events |
 | `meta.settings` | Base currency, theme, FX rates, scoring weights, last backup time |
 
-Schema migrations: IndexedDB `DB_VERSION` (now 2) + additive `onupgradeneeded`; new fields get
+Schema migrations: IndexedDB `DB_VERSION` (now 3) + additive `onupgradeneeded`; new fields get
 defaults through the schema when old records are read or restored (e.g. `opportunities.industryId`
-→ `null`). Backups carry a `format` number (now 2); older formats restore, newer formats are refused
+→ `null`). Backups carry a `format` number (now 3); older formats restore, newer formats are refused
 rather than half-imported.
 
 New field types in Phase 2: `url` (only http/https; bare domains get `https://`) and `reflist`
@@ -130,13 +140,16 @@ New field types in Phase 2: `url` (only http/https; bare domains get `https://`)
 
 ## Testing
 
-* `npm test` — 69 unit tests: every formula, number/date parsing, schema validation, CSV round
+* `npm test` — 89 unit tests: every formula, number/date parsing, schema validation, CSV round
   trips in both dialects, IndexedDB persistence across instances, cascade deletes, backup
   replace/merge, encryption and wrong-passphrase handling; market price benchmark, quantiles,
-evidence quality, URL safety, reference rules and backward-compatible backups.
+evidence quality, URL safety, reference rules and backward-compatible backups; execution progress,
+schedule health, key results, budget conversion, task grouping, weekly facts by local date.
 * `npm run e2e` — browser test of the production build (Playwright Chromium): data entry in all
   five modules with exact expected figures, reload persistence, CSV export → re-import,
   backup → erase → restore, encrypted backup, focus stability while typing, a full market
   research flow (sources, industry, competitors with prices, benchmark figures, insights, linking,
   source deletion), offline launch, and no horizontal overflow on an iPhone-sized screen in light
-  and dark mode, plus a fake-clock regression test for form focus (85 checks).
+  and dark mode, plus a fake-clock regression test for form focus, a full execution flow
+  (objective → project → tasks → budget → decision review → weekly review → priorities) and the
+  configurable phone tab bar (120 checks).

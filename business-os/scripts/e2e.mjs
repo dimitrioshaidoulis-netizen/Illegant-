@@ -56,7 +56,7 @@ try {
   await sheet.getByRole('radio', { name: 'Σήμερα' }).click();
   await save();
   await sheetClosed();
-  await page.getByRole('button', { name: 'Νέα' }).nth(1).click();
+  await page.getByRole('button', { name: 'Νέα απόφαση' }).click();
   await fill('Τι πρέπει να αποφασιστεί', 'Μίσθωση αποθήκης;');
   await save();
   await sheetClosed();
@@ -81,7 +81,7 @@ try {
     await cp.goto(BASE + '#/');
     await cp.waitForSelector('h1');
     await cp.clock.pauseAt(Date.now() + 60_000);
-    await cp.getByRole('button', { name: 'Νέα' }).nth(1).click();
+    await cp.getByRole('button', { name: 'Νέα απόφαση' }).click();
     const cs = cp.locator('.sheet');
     await cs.getByLabel('Επιλογές').focus();
     await cp.clock.runFor(500);
@@ -264,6 +264,98 @@ try {
   await page.goto(BASE + '#/market');
   ok(await vis(page.locator('.kv', { hasText: 'Τεκμηριωμένα ευρήματα' }).getByText('0 / 2 (0%)')), 'market: after deleting the source, the trend is flagged unsourced');
 
+  /* ---------------- Business Execution ---------------- */
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dayOffset = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+  await page.goto(BASE + '#/execution');
+  ok(await vis(page.getByText('Από τη στρατηγική στην καθημερινή δουλειά')), 'execution: onboarding when empty');
+
+  // Objective with a key result 0 → 3000, currently 750 → 25 %
+  await page.goto(BASE + '#/execution/objectives');
+  await page.getByRole('button', { name: 'Στόχος', exact: true }).click();
+  await fill('Στόχος', 'Κερδοφορία e-shop');
+  await sheet.getByRole('button', { name: 'Μέτρηση', exact: true }).click();
+  await sheet.getByLabel('Μέτρηση 1').fill('Μηνιαίο κέρδος');
+  await sheet.getByLabel('Μονάδα').fill('€');
+  await sheet.getByLabel('Στόχος', { exact: true }).fill('3.000');
+  await sheet.getByLabel('Τρέχουσα').fill('750');
+  await save();
+  await page.waitForURL(/#\/execution\/objectives\/.+/);
+  ok(await vis(page.locator('.kr-row .progress-num').getByText('25%')), 'execution: key result 750 of 0→3.000 (typed Greek-style) = 25 %');
+
+  // Project under the objective: started 10 days ago, due in 10 days (50 % of time elapsed), budget 1000
+  await page.getByRole('button', { name: 'Έργο', exact: true }).click();
+  await fill('Έργο', 'Νέο e-shop');
+  await sheet.getByLabel('Κατάσταση').selectOption('active');
+  await sheet.getByLabel('Έναρξη').fill(dayOffset(-10));
+  await sheet.getByLabel('Προθεσμία').fill(dayOffset(10));
+  await sheet.getByLabel('Προϋπολογισμός').fill('1000');
+  await save();
+  await sheetClosed();
+  await page.getByRole('link', { name: /Νέο e-shop/ }).click();
+  await page.waitForURL(/#\/execution\/projects\/.+/);
+  for (const t of ['Φωτογραφίες προϊόντων', 'Πάροχος πληρωμών', 'Όροι χρήσης', 'Δοκιμαστική παραγγελία']) {
+    await page.getByLabel('Νέα εργασία στο έργο…').fill(t);
+    await page.keyboard.press('Enter');
+    await vis(page.locator('.row', { hasText: t }));
+  }
+  await page.getByRole('button', { name: 'Ολοκλήρωση: Φωτογραφίες προϊόντων' }).click();
+  ok(await vis(page.locator('.stat', { hasText: 'Πρόοδος' }).getByText('25%')), 'execution: 1 of 4 tasks = 25 %');
+  ok(await vis(page.locator('.stat', { hasText: 'Χρονοδιάγραμμα' }).getByText('Σε κίνδυνο')), 'execution: 25 % with 50 % of time elapsed → at risk');
+  await page.getByRole('button', { name: 'Ολοκλήρωση: Πάροχος πληρωμών' }).click();
+  ok(await vis(page.locator('.stat', { hasText: 'Χρονοδιάγραμμα' }).getByText('Εντός πλάνου')), 'execution: 50 % at 50 % of time → on track');
+
+  // Expense linked to the project counts against the budget
+  await page.getByRole('button', { name: 'Έξοδο', exact: true }).click();
+  await fill('Ποσό', '250');
+  await save();
+  await sheetClosed();
+  ok(await vis(page.locator('.stat', { hasText: 'Προϋπολογισμός' }).getByText('25%')), 'execution: 250 of 1000 budget = 25 % used');
+
+  // Objective progress follows the key result
+  await page.getByRole('link', { name: 'Κερδοφορία e-shop' }).click();
+  await page.getByLabel('Τρέχουσα τιμή: Μηνιαίο κέρδος').fill('1500');
+  await page.getByRole('button', { name: 'OK' }).click();
+  ok(await vis(page.locator('.kr-row .progress-num').getByText('50%')), 'execution: key result updated inline to 50 %');
+
+  // Decision journal: decide with expected outcome, review due today, review it
+  await page.goto(BASE + '#/execution/decisions');
+  await page.locator('.toolbar').getByRole('button', { name: 'Απόφαση', exact: true }).click();
+  await fill('Τι πρέπει να αποφασιστεί', 'Πλατφόρμα e-shop');
+  await fill('Αναμενόμενο αποτέλεσμα', 'Λειτουργία σε 3 εβδομάδες');
+  await sheet.getByLabel('Έργο').selectOption({ label: 'Νέο e-shop' });
+  await save();
+  await sheetClosed();
+  await page.locator('.row', { hasText: 'Πλατφόρμα e-shop' }).getByRole('button', { name: 'Απόφαση' }).click();
+  await fill('Τι αποφασίστηκε και γιατί', 'Επιλέχθηκε η πλατφόρμα Α');
+  await sheet.getByLabel('Επανεξέταση στις').fill(dayOffset(0));
+  await sheet.getByRole('button', { name: 'Καταγραφή' }).click();
+  await sheetClosed();
+  await page.goto(BASE + '#/');
+  const due = page.locator('.section').filter({ has: page.locator('h2', { hasText: /^Αποφάσεις$/ }) }).locator('.row', { hasText: 'Πλατφόρμα e-shop' });
+  ok(await vis(due.getByRole('button', { name: 'Επανεξέταση', exact: true })), 'execution: decision due for review appears in the Command Center');
+  await due.getByRole('button', { name: 'Επανεξέταση', exact: true }).click();
+  ok(await vis(sheet.getByText('Λειτουργία σε 3 εβδομάδες')), 'execution: review shows the expected outcome recorded before deciding');
+  await fill('Τι έγινε τελικά', 'Άνοιξε σε 4 εβδομάδες· υποτίμησα τις πληρωμές');
+  await sheet.getByRole('button', { name: 'Ολοκλήρωση επανεξέτασης' }).click();
+  await sheetClosed();
+  ok(await countIs(due, 0), 'execution: reviewed decision leaves the due list');
+
+  // Command Center quick task
+  await page.getByLabel('Εργασία για σήμερα…').fill('Τηλεφώνημα λογιστή');
+  await page.keyboard.press('Enter');
+  ok(await vis(page.locator('.row', { hasText: 'Τηλεφώνημα λογιστή' })), 'execution: quick task from the Command Center');
+
+  // Weekly review: facts computed, focus lines become priorities
+  await page.locator('.section', { hasText: 'Εβδομαδιαία ανασκόπηση' }).getByRole('button', { name: 'Έναρξη' }).click();
+  ok(await vis(sheet.locator('.kv', { hasText: 'Εργασίες που ολοκληρώθηκαν' }).getByText('2', { exact: true })), 'execution: weekly facts count the 2 tasks completed');
+  await fill('Τι πήγε καλά', 'Πρόοδος στο e-shop');
+  await fill('Εστίαση επόμενης εβδομάδας', '- Έναρξη πωλήσεων\n- Τιμοκατάλογος χονδρικής');
+  await save();
+  await sheetClosed();
+  ok(await vis(page.locator('.section', { hasText: 'Προτεραιότητες' }).getByText('Τιμοκατάλογος χονδρικής')), 'execution: review focus lines became weekly priorities');
+  ok(await vis(page.getByText('Ολοκληρώθηκε για αυτή την εβδομάδα')), 'execution: Command Center shows this week reviewed');
+
   /* ---------------- persistence ---------------- */
   await page.goto(BASE + '#/');
   await page.reload();
@@ -272,6 +364,8 @@ try {
 
   /* ---------------- CSV export ---------------- */
   await page.goto(BASE + '#/finance/transactions');
+  await page.locator('.list .row').first().waitFor();
+  const txCount = await page.locator('.list .row').count(); // 3 from finance + 1 project expense
   const [csvDl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Εξαγωγή CSV' }).click()]);
   const csv = readFileSync(await csvDl.path(), 'utf8');
   ok(csv.startsWith('﻿id;createdAt') && csv.includes('1250,5'), 'CSV export (Greek Excel dialect) contains data');
@@ -281,9 +375,9 @@ try {
   await csvDl.saveAs('e2e-shots/transactions.csv');
   await page.goto(BASE + '#/settings');
   await page.locator('input[type=file][accept*="csv"]').setInputFiles('e2e-shots/transactions.csv');
-  ok(await vis(page.locator('.sheet .kv', { hasText: 'Έγκυρες γραμμές' }).getByText('3')), 'CSV import preview: 3 valid rows');
-  await page.locator('.sheet').getByRole('button', { name: /Εισαγωγή 3/ }).click();
-  await page.getByText('Εισαγωγή: 0 νέες, 3 ενημερώσεις').first().waitFor();
+  ok(await vis(page.locator('.sheet .kv', { hasText: 'Έγκυρες γραμμές' }).getByText(String(txCount), { exact: true })), `CSV import preview: ${txCount} valid rows`);
+  await page.locator('.sheet').getByRole('button', { name: `Εισαγωγή ${txCount}` }).click();
+  await page.getByText(`Εισαγωγή: 0 νέες, ${txCount} ενημερώσεις`).first().waitFor();
   ok(true, 'CSV re-import updates existing records by id');
 
   /* ---------------- backup → erase → restore ---------------- */
@@ -293,7 +387,7 @@ try {
   const backupPath = 'e2e-shots/backup.json';
   await dl.saveAs(backupPath);
   const backup = JSON.parse(readFileSync(backupPath, 'utf8'));
-  ok(backup.app === 'business-os' && backup.data.transactions.length === 3, 'backup file contains all transactions');
+  ok(backup.app === 'business-os' && backup.data.transactions.length === txCount, `backup file contains all ${txCount} transactions`);
 
   await page.getByRole('button', { name: 'Διαγραφή όλων των δεδομένων' }).click();
   await sheet.getByRole('button', { name: 'Συνέχεια' }).click();
@@ -309,10 +403,10 @@ try {
   await page.locator('.sheet', { hasText: 'Αντικατάσταση όλων;' }).getByRole('button', { name: 'Αντικατάσταση' }).click();
   await page.getByText(/Επαναφορά ολοκληρώθηκε/).waitFor();
   await page.goto(BASE + '#/finance/transactions');
-  ok(await countIs(page.locator('.list .row'), 3), 'restore brings back the 3 transactions');
+  ok(await countIs(page.locator('.list .row'), txCount), `restore brings back all ${txCount} transactions`);
   await page.reload();
   await page.waitForSelector('h1');
-  ok(await countIs(page.locator('.list .row'), 3), 'restored data persists after reload');
+  ok(await countIs(page.locator('.list .row'), txCount), 'restored data persists after reload');
 
   /* ---------------- encrypted backup round-trip ---------------- */
   await page.goto(BASE + '#/settings');
@@ -345,7 +439,7 @@ try {
   await ctx.setOffline(false);
 
   /* ---------------- desktop screenshots ---------------- */
-  const routes = ['', 'opportunities', 'finance', 'finance/tools/cashflow', 'deals', 'contacts', 'settings', 'roadmap', 'market', 'market/industries', 'market/competitors', 'market/prices', 'market/insights', 'market/sources'];
+  const routes = ['', 'opportunities', 'finance', 'finance/tools/cashflow', 'deals', 'contacts', 'settings', 'roadmap', 'market', 'market/industries', 'market/competitors', 'market/prices', 'market/insights', 'market/sources', 'execution', 'execution/tasks', 'execution/projects', 'execution/objectives', 'execution/decisions', 'execution/reviews', 'more'];
   if (SHOTS) {
     for (const r of routes.slice(0, 3)) {
       await page.goto(BASE + '#/' + r);
@@ -371,12 +465,24 @@ try {
     const contactId = backup.data.contacts[0].id;
     const compId = backup.data.competitors[0].id;
     const indId = backup.data.industries[0].id;
-    for (const r of [...routes, `deals/${dealId}`, `opportunities/${oppId}`, `contacts/${contactId}`, `market/competitors/${compId}`, `market/industries/${indId}`]) {
+    const projId = backup.data.projects[0].id;
+    const objId = backup.data.objectives[0].id;
+    for (const r of [...routes, `deals/${dealId}`, `opportunities/${oppId}`, `contacts/${contactId}`, `market/competitors/${compId}`, `market/industries/${indId}`, `execution/projects/${projId}`, `execution/objectives/${objId}`]) {
       await m.goto(BASE + '#/' + r);
       await m.waitForTimeout(350);
       const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       ok(overflow <= 0, `[phone ${scheme}] /${r} has no horizontal overflow (${overflow}px)`);
       if (SHOTS && (scheme === 'light' || ['', 'deals/' + dealId, 'finance'].includes(r))) await m.screenshot({ path: `e2e-shots/phone-${scheme}-${r.replace(/\//g, '_').slice(0, 24) || 'home'}.png` });
+    }
+    // Tab bar: 4 configurable modules + «Περισσότερα»
+    if (scheme === 'light') {
+      ok((await m.locator('.tabbar a').count()) === 5, '[phone] tab bar has 4 modules + More');
+      await m.goto(BASE + '#/more');
+      ok(await vis(m.locator('.row', { hasText: 'Αγορά & Ανταγωνισμός' })), '[phone] More page lists modules not in the tab bar');
+      await m.goto(BASE + '#/settings');
+      await m.getByLabel('Θέση 2').selectOption('/market');
+      ok(await vis(m.locator('.tabbar').getByText('Αγορά')), '[phone] tab bar follows the chosen modules');
+      await m.getByRole('button', { name: 'Προεπιλογές' }).first().click();
     }
     // Bottom sheet fits the phone
     await m.goto(BASE + '#/deals');

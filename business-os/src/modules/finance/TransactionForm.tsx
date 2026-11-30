@@ -10,6 +10,7 @@ export function TransactionForm({ editing, onClose, preset }: { editing: Transac
   const txs = useCollection('transactions');
   const contacts = useCollection('contacts');
   const deals = useCollection('deals');
+  const projects = useCollection('projects');
   const src = editing ?? preset;
   const f = useForm({
     date: src?.date ?? todayIso(),
@@ -20,6 +21,7 @@ export function TransactionForm({ editing, onClose, preset }: { editing: Transac
     description: src?.description ?? '',
     contactId: src?.contactId ?? '',
     dealId: src?.dealId ?? '',
+    projectId: src?.projectId ?? '',
   });
   const v = f.values;
   const categories = useMemo(() => [...new Set(txs.filter((t) => t.kind === v.kind).map((t) => t.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'el')), [txs, v.kind]);
@@ -50,6 +52,7 @@ export function TransactionForm({ editing, onClose, preset }: { editing: Transac
         <TextInput label="Περιγραφή" value={v.description} onChange={(x) => f.set('description', x)} error={f.errors.description} />
         <Select label="Επαφή" value={v.contactId ?? ''} onChange={(x) => f.set('contactId', x)} options={[{ value: '', label: '—' }, ...contacts.map((c) => ({ value: c.id, label: c.name }))]} />
         <Select label="Συμφωνία" value={v.dealId ?? ''} onChange={(x) => f.set('dealId', x)} options={[{ value: '', label: '—' }, ...deals.map((d) => ({ value: d.id, label: d.title }))]} />
+        {projects.length > 0 && <Select label="Έργο" value={v.projectId ?? ''} onChange={(x) => f.set('projectId', x)} options={[{ value: '', label: '—' }, ...projects.map((p) => ({ value: p.id, label: p.title }))]} hint="Τα έξοδα μετρούν στον προϋπολογισμό του έργου." />}
         <button type="submit" hidden />
       </form>
     </Sheet>

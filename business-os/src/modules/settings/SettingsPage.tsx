@@ -6,7 +6,8 @@ import { CURRENCIES, formatNumber, isCurrencyCode, parseNumber } from '../../cor
 import { formatDateTime } from '../../core/util';
 import { backupFilename, buildBackup, decryptBackup, encryptBackup, isEncrypted, parseBackup, restore, type ParsedBackup } from '../../core/backup';
 import { fromCsv, type CsvDialect, type CsvImportResult } from '../../core/csv';
-import { COLLECTIONS, type CollectionName, type ThemePreference } from '../../core/types';
+import { COLLECTIONS, DEFAULT_MOBILE_TABS, type CollectionName, type ThemePreference } from '../../core/types';
+import { NAV } from '../../app/nav';
 import { CRITERIA, DEFAULT_WEIGHTS } from '../../finance/scoring';
 import { Button, CurrencySelect, KV, NumberInput, PageHeader, Section, Segmented, Select, Sheet, TextInput, confirmAction, toast, toastError } from '../../ui/primitives';
 import { Icon } from '../../ui/icons';
@@ -25,6 +26,7 @@ export function SettingsPage() {
               <Segmented<ThemePreference> label="Θέμα" value={s.theme} onChange={(theme) => store.updateSettings({ theme }).catch(toastError)} options={[{ value: 'system', label: 'Αυτόματο' }, { value: 'light', label: 'Φωτεινό' }, { value: 'dark', label: 'Σκοτεινό' }]} />
             </div>
           </Section>
+          <TabsSection />
           <BackupSection />
           <CsvSection />
         </div>
@@ -35,6 +37,31 @@ export function SettingsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/* ---------------- Phone tab bar ---------------- */
+
+function TabsSection() {
+  const { mobileTabs } = useSettings();
+  const change = (slot: number, path: string) => {
+    const next = [...mobileTabs];
+    const other = next.indexOf(path);
+    if (other >= 0) next[other] = next[slot]; // swap so the four stay distinct
+    next[slot] = path;
+    store.updateSettings({ mobileTabs: next }).catch(toastError);
+  };
+  return (
+    <Section title="Γραμμή καρτελών (κινητό)" footnote="Τέσσερις ενότητες στη γραμμή καρτελών του τηλεφώνου· όλες οι υπόλοιπες βρίσκονται στο «Περισσότερα».">
+      <div className="pad form">
+        <div className="weights-grid">
+          {mobileTabs.map((p, i) => (
+            <Select key={i} label={`Θέση ${i + 1}`} value={p} onChange={(x) => change(i, x)} options={NAV.map((n) => ({ value: n.path, label: n.label }))} />
+          ))}
+        </div>
+        <div className="btn-row"><Button variant="plain" onClick={() => store.updateSettings({ mobileTabs: [...DEFAULT_MOBILE_TABS] }).catch(toastError)}>Προεπιλογές</Button></div>
+      </div>
+    </Section>
   );
 }
 
@@ -174,7 +201,7 @@ function RestoreSheet({ parsed, name, onClose }: { parsed: ParsedBackup; name: s
 
 /* ---------------- CSV ---------------- */
 
-const CSV_COLLECTIONS: CollectionName[] = ['transactions', 'contacts', 'opportunities', 'deals', 'interactions', 'followups', 'priorities', 'decisions', 'industries', 'competitors', 'insights', 'sources'];
+const CSV_COLLECTIONS: CollectionName[] = ['transactions', 'contacts', 'opportunities', 'deals', 'interactions', 'followups', 'priorities', 'decisions', 'industries', 'competitors', 'insights', 'sources', 'objectives', 'projects', 'milestones', 'tasks', 'reviews'];
 
 function CsvSection() {
   const [coll, setColl] = useState<CollectionName>('transactions');
@@ -243,7 +270,7 @@ function CurrencySection() {
   const [code, setCode] = useState('USD');
   const [rate, setRate] = useState('');
   const add = async () => {
-    const r = parseNumber(rate);
+    const r = parseNumber(rate, { dotDecimal: true });
     if (!isCurrencyCode(code) || code === s.baseCurrency) return toast('Επιλέξτε άλλο νόμισμα από το βασικό', 'error');
     if (r === null || r <= 0) return toast('Μη έγκυρη ισοτιμία', 'error');
     await store.updateSettings({ fxRates: { ...s.fxRates, [code]: r } }).catch(toastError);
@@ -274,7 +301,7 @@ function CurrencySection() {
         )}
         <div className="form-row fx-row">
           <Select label="Νόμισμα" value={code} onChange={setCode} options={CURRENCIES.filter((c) => c !== s.baseCurrency).map((c) => ({ value: c, label: c }))} />
-          <NumberInput label={`1 ${code} =`} suffix={s.baseCurrency} value={rate} onChange={setRate} placeholder="" />
+          <NumberInput label={`1 ${code} =`} suffix={s.baseCurrency} value={rate} onChange={setRate} placeholder="" dotDecimal />
           <Button onClick={add}>Ορισμός</Button>
         </div>
       </div>

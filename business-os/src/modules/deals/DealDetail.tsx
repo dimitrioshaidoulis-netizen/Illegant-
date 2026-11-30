@@ -8,12 +8,19 @@ import { Badge, Button, Empty, KV, PageHeader, Section, Stat, confirmAction, toa
 import { Icon } from '../../ui/icons';
 import { DEAL_STATUS } from '../../ui/labels';
 import { DealForm } from './DealForm';
+import { DecideSheet, DecisionForm, DecisionReviewSheet } from '../execution/forms';
+import { DecisionList } from '../execution/ExecutionPage';
+import type { Decision } from '../../core/types';
 
 export function DealDetail({ id }: { id: string }) {
   const d = useCollection('deals').find((x) => x.id === id);
   const linkedTx = useCollection('transactions').filter((t) => t.dealId === id);
   const [editing, setEditing] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
+  const decisions = useCollection('decisions').filter((x) => x.dealId === id);
+  const [decision, setDecision] = useState<Decision | 'new' | null>(null);
+  const [deciding, setDeciding] = useState<Decision | null>(null);
+  const [reviewing, setReviewing] = useState<Decision | null>(null);
   if (!d) return <div className="page"><PageHeader title="Δεν βρέθηκε" back={{ href: '#/deals', label: 'Συμφωνίες' }} /><Empty title="Η συμφωνία δεν υπάρχει ή διαγράφηκε." /></div>;
 
   const m = dealMetrics(d);
@@ -31,7 +38,7 @@ export function DealDetail({ id }: { id: string }) {
     });
     if (!ok) return;
     try {
-      const base = { date: todayIso(), currency: c, contactId: null, dealId: d.id };
+      const base = { date: todayIso(), currency: c, contactId: null, dealId: d.id, projectId: null };
       await store.create('transactions', { ...base, kind: 'income', amount: Math.round(m.revenue * 100) / 100, category: 'Πωλήσεις', description: d.title, contactId: d.buyerId });
       await store.create('transactions', { ...base, kind: 'expense', amount: Math.round(m.totalCosts * 100) / 100, category: 'Κόστος συμφωνιών', description: d.title, contactId: d.supplierId });
       toast('Καταχωρήθηκαν 2 κινήσεις');
@@ -115,8 +122,16 @@ export function DealDetail({ id }: { id: string }) {
         <Section title="Κίνδυνοι">{d.risks ? <p className="pre pad">{d.risks}</p> : <p className="muted pad">Δεν έχουν καταγραφεί.</p>}</Section>
         <Section title="Σημειώσεις διαπραγμάτευσης">{d.negotiationNotes ? <p className="pre pad">{d.negotiationNotes}</p> : <p className="muted pad">Δεν υπάρχουν σημειώσεις.</p>}</Section>
       </div>
+      <div className="grid-2">
+        <Section title="Αποφάσεις" action={<Button size="sm" variant="plain" icon="plus" onClick={() => setDecision('new')}>Απόφαση</Button>}>
+          {decisions.length === 0 ? <p className="muted pad">Καμία απόφαση συνδεδεμένη με τη συμφωνία.</p> : <DecisionList items={decisions} onOpen={setDecision} onDecide={setDeciding} onReview={setReviewing} />}
+        </Section>
+      </div>
 
       {editing && <DealForm editing={d} onClose={() => setEditing(false)} />}
+      {decision && <DecisionForm editing={decision === 'new' ? null : decision} preset={{ dealId: id }} onClose={() => setDecision(null)} />}
+      {deciding && <DecideSheet item={deciding} onClose={() => setDeciding(null)} />}
+      {reviewing && <DecisionReviewSheet item={reviewing} onClose={() => setReviewing(null)} />}
       {duplicating && <DealForm editing={null} duplicateOf={d} onClose={() => setDuplicating(false)} onSaved={(nd) => navigate(`/deals/${nd.id}`)} />}
     </div>
   );

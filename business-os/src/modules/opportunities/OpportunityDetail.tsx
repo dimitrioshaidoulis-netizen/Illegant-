@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useCollection, useSettings } from '../../app/hooks';
+import { navigate, useCollection, useSettings } from '../../app/hooks';
+import { ProjectForm } from '../execution/forms';
 import { formatMoney, formatNumber } from '../../core/money';
 import { formatDate } from '../../core/util';
 import { CRITERIA, opportunityAnnualProfit, opportunityPaybackMonths, opportunityScore, scoreBand } from '../../finance/scoring';
-import { Badge, Button, Empty, KV, PageHeader, Section } from '../../ui/primitives';
+import { Badge, Button, Empty, KV, PageHeader, Section, Sheet } from '../../ui/primitives';
 import { CRITERIA_LABELS, OPPORTUNITY_STATUS } from '../../ui/labels';
 import { OpportunityForm } from './OpportunityForm';
 import { OpportunityMarket } from '../market/MarketDetail';
@@ -15,6 +16,9 @@ export function OpportunityDetail({ id }: { id: string }) {
   const o = useCollection('opportunities').find((x) => x.id === id);
   const { scoringWeights: w } = useSettings();
   const [editing, setEditing] = useState(false);
+  const [makingProject, setMakingProject] = useState(false);
+  const [newProject, setNewProject] = useState(false);
+  const linkedProjects = useCollection('projects').filter((p) => p.opportunityId === id);
   if (!o) return <div className="page"><PageHeader title="Δεν βρέθηκε" back={{ href: '#/opportunities', label: 'Ευκαιρίες' }} /><Empty title="Η ευκαιρία δεν υπάρχει ή διαγράφηκε." /></div>;
 
   const score = opportunityScore(o.ratings, w);
@@ -37,7 +41,10 @@ export function OpportunityDetail({ id }: { id: string }) {
         back={{ href: '#/opportunities', label: 'Ευκαιρίες' }}
         title={o.title}
         subtitle={<>{o.industry && <span>{o.industry} · </span>}<Badge>{OPPORTUNITY_STATUS[o.status]}</Badge>{o.tags.map((t) => <Badge key={t}>{t}</Badge>)}</>}
-        actions={<Button icon="edit" onClick={() => setEditing(true)}>Επεξεργασία</Button>}
+        actions={<>
+          <Button icon="execution" onClick={() => setMakingProject(true)}>{linkedProjects.length ? `Έργα (${linkedProjects.length})` : 'Δημιουργία έργου'}</Button>
+          <Button icon="edit" onClick={() => setEditing(true)}>Επεξεργασία</Button>
+        </>}
       />
 
       <div className="grid-2">
@@ -95,6 +102,14 @@ export function OpportunityDetail({ id }: { id: string }) {
         <p className="footnote">Δημιουργήθηκε {formatDate(o.createdAt.slice(0, 10))} · Ενημερώθηκε {formatDate(o.updatedAt.slice(0, 10))}</p>
       </Section>
       {editing && <OpportunityForm editing={o} onClose={() => setEditing(false)} />}
+      {makingProject && linkedProjects.length > 0 && (
+        <Sheet open onClose={() => setMakingProject(false)} title="Έργα από αυτή την ευκαιρία" footer={<><Button onClick={() => setMakingProject(false)}>Κλείσιμο</Button><Button variant="primary" icon="plus" onClick={() => { setMakingProject(false); setNewProject(true); }}>Νέο έργο</Button></>}>
+          <ul className="list">{linkedProjects.map((p) => <li key={p.id} className="row"><a className="row-main" href={`#/execution/projects/${p.id}`}><span className="row-title">{p.title}</span></a></li>)}</ul>
+        </Sheet>
+      )}
+      {((makingProject && linkedProjects.length === 0) || newProject) && (
+        <ProjectForm editing={null} preset={{ title: o.title, opportunityId: o.id, description: o.description, currency: o.currency, budget: o.capitalRequired }} onClose={() => { setMakingProject(false); setNewProject(false); }} onSaved={(p) => navigate(`/execution/projects/${p.id}`)} />
+      )}
     </div>
   );
 }
