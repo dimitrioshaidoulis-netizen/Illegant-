@@ -1,3 +1,10 @@
+# Illegant- repository
+
+| Folder | What |
+|---|---|
+| [`business-os/`](business-os/README.md) | **BUSINESS OS 1.0 Foundation** — personal business operating system (TypeScript PWA, Greek UI, local-first) |
+| `theme/`, `docs/`, `tests/`, `tools/` | ILLEGANT Shopify theme source and its documentation (below) |
+
 # ILLEGANT — Shopify theme source
 
 `theme/` mirrors the Shopify theme **ILLEGANT — Monochrome** (store `wzghvi-w0.myshopify.com`).
