@@ -6,6 +6,7 @@ import { CRITERIA, opportunityAnnualProfit, opportunityPaybackMonths, opportunit
 import { Badge, Button, Empty, KV, PageHeader, Section } from '../../ui/primitives';
 import { CRITERIA_LABELS, OPPORTUNITY_STATUS } from '../../ui/labels';
 import { OpportunityForm } from './OpportunityForm';
+import { OpportunityMarket } from '../market/MarketDetail';
 import { ScoreDial } from './OpportunitiesPage';
 
 const BAND_LABEL = { strong: 'Ισχυρή', promising: 'Αξίζει διερεύνηση', weak: 'Αδύναμη' } as const;
@@ -79,6 +80,8 @@ export function OpportunityDetail({ id }: { id: string }) {
           <p className="small"><a href="#/finance/tools/roi">Αναλυτικός υπολογισμός απόδοσης →</a></p>
         </Section>
       </div>
+
+      <OpportunityMarket opportunityId={o.id} industryId={o.industryId} />
 
       <Section title="Ανάλυση">
         <div className="notes">

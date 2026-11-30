@@ -55,6 +55,8 @@ export interface Opportunity extends BaseEntity {
   riskNotes: string;
   sources: string;
   tags: string[];
+  /** Optional link to a researched industry (Market Intelligence). */
+  industryId: string | null;
 }
 
 /* ---------- Financial Intelligence ---------- */
@@ -149,6 +151,87 @@ export interface FollowUp extends BaseEntity {
   doneAt: string | null;
 }
 
+/* ---------- Market Intelligence ---------- */
+
+export type SourceKind = 'website' | 'report' | 'statistics' | 'news' | 'interview' | 'observation' | 'other';
+
+/** A research source. Everything in Market Intelligence is meant to trace back to one of these. */
+export interface ResearchSource extends BaseEntity {
+  title: string;
+  kind: SourceKind;
+  url: string; // '' or an http(s) URL
+  publisher: string;
+  publishedAt: string | null;
+  accessedAt: string | null;
+  reliability: Rating; // 1 = unverified / anecdotal, 5 = official statistics / audited
+  notes: string;
+}
+
+export type IndustryStatus = 'watching' | 'researching' | 'active' | 'archived';
+
+export interface Industry extends BaseEntity {
+  name: string;
+  status: IndustryStatus;
+  summary: string;
+  customers: string; // segments, buyers, needs
+  marketSize: string; // free text — the user's figures with their sources
+  growth: string;
+  regulation: string;
+  successFactors: string;
+  tags: string[];
+}
+
+export type Positioning = 'unknown' | 'budget' | 'mid' | 'premium' | 'luxury';
+
+/** A dated price seen at a competitor. Amount is what was observed, in its own currency. */
+export interface PriceObservation {
+  item: string;
+  price: number;
+  currency: string;
+  date: string;
+  vatIncluded: boolean;
+  sourceId: string | null;
+  note: string;
+}
+
+export interface Competitor extends BaseEntity {
+  name: string;
+  industryId: string | null;
+  website: string;
+  country: string;
+  city: string;
+  positioning: Positioning;
+  channels: string[];
+  offering: string;
+  strengths: string;
+  weaknesses: string;
+  threatLevel: Rating; // 1 = negligible, 5 = direct, strong threat
+  prices: PriceObservation[];
+  opportunityIds: string[];
+  notes: string;
+  tags: string[];
+}
+
+export type InsightKind = 'trend' | 'insight';
+export type TrendDirection = 'rising' | 'stable' | 'declining' | 'na';
+export type Confidence = 'low' | 'medium' | 'high';
+
+/** Market trends and commercial insights share one shape; `kind` separates them. */
+export interface MarketInsight extends BaseEntity {
+  kind: InsightKind;
+  title: string;
+  detail: string;
+  industryId: string | null;
+  direction: TrendDirection;
+  confidence: Confidence;
+  impact: Rating; // how much it matters to the business, 1..5
+  observedAt: string;
+  sourceIds: string[];
+  competitorIds: string[];
+  opportunityIds: string[];
+  tags: string[];
+}
+
 /* ---------- Command Center ---------- */
 
 export type PriorityHorizon = 'today' | 'week' | 'month';
@@ -197,6 +280,10 @@ export interface CollectionMap {
   followups: FollowUp;
   priorities: Priority;
   decisions: Decision;
+  sources: ResearchSource;
+  industries: Industry;
+  competitors: Competitor;
+  insights: MarketInsight;
 }
 
 export type CollectionName = keyof CollectionMap;
@@ -211,6 +298,10 @@ export const COLLECTIONS: CollectionName[] = [
   'followups',
   'priorities',
   'decisions',
+  'sources',
+  'industries',
+  'competitors',
+  'insights',
 ];
 
 /* ---------- Settings ---------- */

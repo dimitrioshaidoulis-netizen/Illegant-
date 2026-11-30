@@ -18,6 +18,8 @@ export type FieldSpec =
   | { type: 'tags'; label: string }
   | { type: 'currency'; label: string }
   | { type: 'ref'; nullable: boolean; label: string }
+  | { type: 'reflist'; label: string }
+  | { type: 'url'; label: string }
   | { type: 'rating'; label: string }
   | { type: 'object'; fields: Record<string, FieldSpec>; label: string }
   | { type: 'list'; item: Record<string, FieldSpec>; label: string }
@@ -51,6 +53,7 @@ export const SCHEMAS: Record<CollectionName, Schema> = {
     riskNotes: { type: 'text', max: 5000, label: 'Κίνδυνοι' },
     sources: { type: 'text', max: 5000, label: 'Πηγές' },
     tags: { type: 'tags', label: 'Ετικέτες' },
+    industryId: { type: 'ref', nullable: true, label: 'Κλάδος (έρευνα)' },
   },
   transactions: {
     date: { type: 'date', required: true, label: 'Ημερομηνία' },
@@ -131,7 +134,85 @@ export const SCHEMAS: Record<CollectionName, Schema> = {
     outcome: { type: 'text', max: 5000, label: 'Τελική απόφαση' },
     decidedAt: { type: 'timestamp', nullable: true, label: 'Αποφασίστηκε' },
   },
+  sources: {
+    title: { type: 'string', required: true, max: 300, label: 'Τίτλος' },
+    kind: { type: 'enum', values: ['website', 'report', 'statistics', 'news', 'interview', 'observation', 'other'], default: 'website', label: 'Είδος' },
+    url: { type: 'url', label: 'Σύνδεσμος' },
+    publisher: { type: 'string', max: 200, label: 'Εκδότης / φορέας' },
+    publishedAt: { type: 'date', nullable: true, label: 'Ημ. δημοσίευσης' },
+    accessedAt: { type: 'date', nullable: true, label: 'Ημ. πρόσβασης' },
+    reliability: rating('Αξιοπιστία'),
+    notes: { type: 'text', max: 5000, label: 'Σημειώσεις' },
+  },
+  industries: {
+    name: { type: 'string', required: true, max: 160, label: 'Κλάδος' },
+    status: { type: 'enum', values: ['watching', 'researching', 'active', 'archived'], default: 'researching', label: 'Κατάσταση' },
+    summary: { type: 'text', max: 5000, label: 'Σύνοψη' },
+    customers: { type: 'text', max: 5000, label: 'Πελάτες & ανάγκες' },
+    marketSize: { type: 'text', max: 5000, label: 'Μέγεθος αγοράς' },
+    growth: { type: 'text', max: 5000, label: 'Ανάπτυξη' },
+    regulation: { type: 'text', max: 5000, label: 'Ρυθμιστικό πλαίσιο' },
+    successFactors: { type: 'text', max: 5000, label: 'Κρίσιμοι παράγοντες επιτυχίας' },
+    tags: { type: 'tags', label: 'Ετικέτες' },
+  },
+  competitors: {
+    name: { type: 'string', required: true, max: 160, label: 'Επωνυμία' },
+    industryId: { type: 'ref', nullable: true, label: 'Κλάδος' },
+    website: { type: 'url', label: 'Ιστότοπος' },
+    country: { type: 'string', max: 80, label: 'Χώρα' },
+    city: { type: 'string', max: 80, label: 'Πόλη' },
+    positioning: { type: 'enum', values: ['unknown', 'budget', 'mid', 'premium', 'luxury'], default: 'unknown', label: 'Τοποθέτηση τιμής' },
+    channels: { type: 'tags', label: 'Κανάλια' },
+    offering: { type: 'text', max: 5000, label: 'Προϊόντα / υπηρεσίες' },
+    strengths: { type: 'text', max: 5000, label: 'Δυνατά σημεία' },
+    weaknesses: { type: 'text', max: 5000, label: 'Αδύναμα σημεία' },
+    threatLevel: rating('Επίπεδο απειλής'),
+    prices: {
+      type: 'list',
+      label: 'Παρατηρήσεις τιμών',
+      item: {
+        item: { type: 'string', required: true, max: 160, label: 'Προϊόν' },
+        price: { type: 'number', required: true, min: 0, max: 1e12, label: 'Τιμή' },
+        currency: { type: 'currency', label: 'Νόμισμα' },
+        date: { type: 'date', required: true, label: 'Ημερομηνία' },
+        vatIncluded: { type: 'bool', label: 'Με ΦΠΑ' },
+        sourceId: { type: 'ref', nullable: true, label: 'Πηγή' },
+        note: { type: 'string', max: 300, label: 'Σημείωση' },
+      },
+    },
+    opportunityIds: { type: 'reflist', label: 'Ευκαιρίες' },
+    notes: { type: 'text', max: 10000, label: 'Σημειώσεις' },
+    tags: { type: 'tags', label: 'Ετικέτες' },
+  },
+  insights: {
+    kind: { type: 'enum', values: ['trend', 'insight'], default: 'insight', label: 'Είδος' },
+    title: { type: 'string', required: true, max: 240, label: 'Τίτλος' },
+    detail: { type: 'text', max: 10000, label: 'Ανάλυση' },
+    industryId: { type: 'ref', nullable: true, label: 'Κλάδος' },
+    direction: { type: 'enum', values: ['rising', 'stable', 'declining', 'na'], default: 'na', label: 'Κατεύθυνση' },
+    confidence: { type: 'enum', values: ['low', 'medium', 'high'], default: 'medium', label: 'Βεβαιότητα' },
+    impact: rating('Επίδραση'),
+    observedAt: { type: 'date', required: true, label: 'Ημερομηνία' },
+    sourceIds: { type: 'reflist', label: 'Πηγές' },
+    competitorIds: { type: 'reflist', label: 'Ανταγωνιστές' },
+    opportunityIds: { type: 'reflist', label: 'Ευκαιρίες' },
+    tags: { type: 'tags', label: 'Ετικέτες' },
+  },
 };
+
+/** Accepts '' or an http(s) URL; a bare domain gets https://. Anything else (javascript:, data:, …) is rejected. */
+export function normalizeUrl(raw: string): string | null {
+  const s = raw.trim();
+  if (!s) return '';
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : /^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(s) ? `https://${s}` : null;
+  if (!withScheme) return null;
+  try {
+    const u = new URL(withScheme);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface ValidationResult<T> {
   ok: boolean;
@@ -215,6 +296,20 @@ function coerceField(spec: FieldSpec, raw: unknown, path: string, errors: Record
         return null;
       }
       return String(raw).trim();
+    }
+    case 'reflist': {
+      const arr = Array.isArray(raw) ? raw : empty ? [] : String(raw).split(/[;,]/);
+      return [...new Set(arr.map((x) => String(x).trim()).filter((x) => x && x.length <= 64))].slice(0, 200);
+    }
+    case 'url': {
+      if (empty) return '';
+      const u = normalizeUrl(String(raw));
+      if (u === null) {
+        errors[path] = `Μη έγκυρος σύνδεσμος στο «${spec.label}» (μόνο http/https).`;
+        return '';
+      }
+      if (u.length > 2000) errors[path] = `Ο σύνδεσμος στο «${spec.label}» είναι πολύ μεγάλος.`;
+      return u;
     }
     case 'rating': {
       const n = empty ? 3 : parseNumber(raw);

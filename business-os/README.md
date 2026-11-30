@@ -1,4 +1,4 @@
-# BUSINESS OS — 1.0 Foundation
+# BUSINESS OS — 1.1 (Foundation + Market Intelligence)
 
 A personal business operating system for an entrepreneur working across industries.
 Greek interface, EUR by default, works offline, installs on iPhone, and keeps every byte of
@@ -13,7 +13,7 @@ business data **on your own device**.
 | **Οικονομικά** — Financial Intelligence | ✅ ledger, overview & charts, profit/margin, break-even, ROI, cash flow, pricing, scenarios |
 | **Συμφωνίες** — Deal Intelligence | ✅ full deal costing, profitability, break-even price, risks, negotiation notes |
 | **Σχέσεις** — Relationship Management | ✅ 5 contact types, communication history, follow-ups |
-| Αγορά & Ανταγωνισμός — Market Intelligence | 🔜 planned (Phase 2) |
+| **Αγορά & Ανταγωνισμός** — Market Intelligence | ✅ sources with reliability, industries, competitors & dated prices, price benchmark, trends & insights with evidence checks |
 | Εκτέλεση & Έργα — Business Execution | 🗓 planned (Phase 3) |
 | Κέντρο Γνώσης — Knowledge Center | 🗓 planned (Phase 4) |
 
@@ -39,7 +39,7 @@ npm run dev            # http://localhost:5173
 | `npm run dev` | Development server |
 | `npm run build` | Type-check + production build into `dist/` |
 | `npm run preview` | Serve the production build |
-| `npm test` | 53 unit tests (finance, parsing, CSV, storage, backup, encryption) |
+| `npm test` | 69 unit tests (finance, market analysis, parsing, CSV, storage, references, backup, encryption) |
 | `npm run e2e` | Browser end-to-end test of the production build (needs Playwright + Chromium; `-- --shots` saves screenshots) |
 | `npm run icons` | Re-render PNG icons from `public/icons/icon.svg` |
 
@@ -47,6 +47,7 @@ npm run dev            # http://localhost:5173
 
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — structure, decisions, trade-offs, security
 * [`docs/FINANCE.md`](docs/FINANCE.md) — every formula, with worked examples
+* [`docs/MARKET.md`](docs/MARKET.md) — Market Intelligence: provenance rules, price benchmark, evidence quality
 * [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — free hosting and iPhone installation
 * [`docs/ROADMAP.md`](docs/ROADMAP.md) — phases for all eight modules
 * [`docs/QA-REPORT.md`](docs/QA-REPORT.md) — phase-1 quality control results and known limitations

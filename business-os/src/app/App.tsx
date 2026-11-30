@@ -13,6 +13,8 @@ import { DealDetail } from '../modules/deals/DealDetail';
 import { ContactsPage } from '../modules/relationships/ContactsPage';
 import { ContactDetail } from '../modules/relationships/ContactDetail';
 import { SettingsPage } from '../modules/settings/SettingsPage';
+import { MarketPage } from '../modules/market/MarketPage';
+import { CompetitorDetail, IndustryDetail } from '../modules/market/MarketDetail';
 import { RoadmapPage } from '../modules/roadmap/RoadmapPage';
 
 interface NavItem {
@@ -28,9 +30,10 @@ export const NAV: NavItem[] = [
   { path: '/finance', label: 'Οικονομικά', short: 'Οικονομικά', icon: 'finance' },
   { path: '/deals', label: 'Συμφωνίες', short: 'Συμφωνίες', icon: 'deal' },
   { path: '/contacts', label: 'Σχέσεις', short: 'Σχέσεις', icon: 'people' },
+  { path: '/market', label: 'Αγορά & Ανταγωνισμός', short: 'Αγορά', icon: 'market' },
 ];
 
-const PLANNED = ['Αγορά & Ανταγωνισμός', 'Εκτέλεση & Έργα', 'Κέντρο Γνώσης'];
+const PLANNED = ['Εκτέλεση & Έργα', 'Κέντρο Γνώσης'];
 
 function useTheme() {
   const { theme } = useSettings();
@@ -57,6 +60,10 @@ function Page({ route }: { route: string[] }) {
       return b ? <DealDetail id={b} /> : <DealsPage />;
     case 'contacts':
       return b ? <ContactDetail id={b} /> : <ContactsPage />;
+    case 'market':
+      if (b === 'industries' && c) return <IndustryDetail id={c} />;
+      if (b === 'competitors' && c) return <CompetitorDetail id={c} />;
+      return <MarketPage tab={b} />;
     case 'settings':
       return <SettingsPage />;
     case 'roadmap':
@@ -106,7 +113,7 @@ export function App({ storageWarning }: { storageWarning: string | null }) {
           <a href="#/roadmap" className={top === '/roadmap' ? 'active' : ''}><Icon name="roadmap" /><span>Οδικός χάρτης</span></a>
           <a href="#/settings" className={top === '/settings' ? 'active' : ''}><Icon name="settings" /><span>Ρυθμίσεις & Δεδομένα</span></a>
         </nav>
-        <p className="side-version">1.0 Foundation · τοπική αποθήκευση</p>
+        <p className="side-version">1.1 · τοπική αποθήκευση</p>
       </aside>
 
       <main className="main" id="main">

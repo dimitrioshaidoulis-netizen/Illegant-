@@ -71,6 +71,27 @@ try {
   ok((await sheet.getByLabel('Σημειώσεις').inputValue()) === 'abcd', 'focus stays in the field being typed into');
   await sheet.getByRole('button', { name: 'Άκυρο' }).click();
 
+  // Regression: the sheet's delayed autofocus must not steal focus from a field already in use
+  // (it used to redirect typing into the first field). Made deterministic with a fake clock:
+  // time is paused, the user focuses a later field, then the clock is advanced past the timer.
+  {
+    const cctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const cp = await cctx.newPage();
+    await cp.clock.install();
+    await cp.goto(BASE + '#/');
+    await cp.waitForSelector('h1');
+    await cp.clock.pauseAt(Date.now() + 60_000);
+    await cp.getByRole('button', { name: 'Νέα' }).nth(1).click();
+    const cs = cp.locator('.sheet');
+    await cs.getByLabel('Επιλογές').focus();
+    await cp.clock.runFor(500);
+    await cp.keyboard.type('abc');
+    const later = await cs.getByLabel('Επιλογές').inputValue();
+    const first = await cs.getByLabel('Τι πρέπει να αποφασιστεί', { exact: false }).inputValue();
+    ok(later === 'abc' && first === '', `sheet autofocus never steals input from the field being typed in (later="${later}", first="${first}")`);
+    await cctx.close();
+  }
+
   // Validation: empty title must be rejected with a field error
   await page.getByRole('button', { name: 'Νέα' }).first().click();
   await save();
@@ -161,7 +182,90 @@ try {
   ok(await vis(page.locator('.stat', { hasText: 'Ανοιχτές συμφωνίες' }).getByText('140,00 €')), 'command center pipeline profit');
   ok(await vis(page.getByText('Αποστολή προσφοράς').first()), 'follow-up surfaces in command center');
 
+  /* ---------------- Market Intelligence ---------------- */
+  await page.goto(BASE + '#/market');
+  ok(await vis(page.getByText('Έρευνα αγοράς με τεκμηρίωση')), 'market: empty state explains no data is fetched or invented');
+  await page.goto(BASE + '#/market/sources');
+  await page.getByRole('button', { name: 'Πηγή', exact: true }).click();
+  await fill('Τίτλος', 'ΕΛΣΤΑΤ — Εξαγωγές τροφίμων');
+  await sheet.getByLabel('Είδος').selectOption('statistics');
+  await fill('Σύνδεσμος', 'javascript:alert(1)');
+  await save();
+  ok(await vis(sheet.getByText('Μη έγκυρος σύνδεσμος')), 'market: javascript: URL rejected');
+  await fill('Σύνδεσμος', 'www.statistics.gr');
+  await sheet.getByRole('radiogroup', { name: 'Αξιοπιστία' }).getByRole('radio', { name: '5 από 5' }).click();
+  await save();
+  await sheetClosed();
+  ok(await vis(page.locator('a[href="https://www.statistics.gr/"]')), 'market: bare domain stored as https link');
+
+  await page.goto(BASE + '#/market/industries');
+  await page.getByRole('button', { name: 'Κλάδος', exact: true }).click();
+  await fill('Κλάδος', 'Ελαιόλαδο');
+  await save();
+  await page.waitForURL(/#\/market\/industries\/.+/);
+
+  // Three competitors with prices (with VAT): 8, 10, 14 → median 10, quartiles 9 / 12
+  for (const [name, pos, threat, price] of [['Άλφα Τρόφιμα', 'budget', '5', '8'], ['Βήτα Delicatessen', 'premium', '3', '14'], ['Γάμμα', 'mid', '4', '10']]) {
+    await page.goto(BASE + '#/market/competitors');
+    await page.getByRole('button', { name: 'Ανταγωνιστής', exact: true }).click();
+    await fill('Επωνυμία', name);
+    await sheet.getByLabel('Κλάδος').selectOption({ label: 'Ελαιόλαδο' });
+    await sheet.getByLabel('Τοποθέτηση τιμής').selectOption(pos);
+    await sheet.getByRole('radiogroup', { name: 'Επίπεδο απειλής' }).getByRole('radio', { name: `${threat} από 5` }).click();
+    await save();
+    await page.waitForURL(/#\/market\/competitors\/.+/);
+    await page.getByRole('button', { name: 'Καταγραφή' }).click();
+    await fill('Προϊόν / υπηρεσία', 'Ελαιόλαδο 1L');
+    await sheet.getByLabel('Τιμή', { exact: false }).first().fill(price);
+    await sheet.getByLabel('Πηγή').selectOption({ label: 'ΕΛΣΤΑΤ — Εξαγωγές τροφίμων' });
+    await save();
+    await sheetClosed();
+  }
+  ok(await vis(page.locator('.row', { hasText: 'Ελαιόλαδο 1L' }).getByText('10,00 €')), 'market: price observation recorded');
+
+  await page.goto(BASE + '#/market/prices');
+  await page.getByLabel('Η δική μου τιμή').fill('11');
+  ok(await vis(page.locator('.kv', { hasText: 'Διάμεσος' }).getByText('10,00 €')), 'market: median of 8/10/14 = 10,00 €');
+  ok(await vis(page.locator('.kv', { hasText: 'Κάτω τεταρτημόριο' }).getByText('9,00 €')), 'market: lower quartile 9,00 €');
+  ok(await vis(page.locator('.kv', { hasText: 'Άνω τεταρτημόριο' }).getByText('12,00 €')), 'market: upper quartile 12,00 €');
+  ok(await vis(page.locator('.kv', { hasText: 'έναντι διαμέσου' }).getByText(/10,0/)), 'market: my price 11 is +10 % vs median');
+  ok(await vis(page.getByText(/Στο μεσαίο 50 %/)), 'market: my price band = middle 50 %');
+  await page.getByRole('radio', { name: 'Χωρίς ΦΠΑ' }).click();
+  ok(await vis(page.locator('.kv', { hasText: 'Διάμεσος' }).getByText('8,06 €')), 'market: net-of-VAT median 10 ÷ 1,24 = 8,06 €');
+
+  // Insights: one sourced trend linked to the opportunity, one unsourced
+  await page.goto(BASE + '#/market/insights');
+  await page.getByRole('button', { name: 'Νέο', exact: true }).click();
+  await sheet.getByRole('radio', { name: 'Τάση' }).click();
+  await fill('Τίτλος', 'Άνοδος εξαγωγών ελαιολάδου');
+  await sheet.getByLabel('Πηγές').selectOption({ label: 'ΕΛΣΤΑΤ — Εξαγωγές τροφίμων' });
+  await sheet.getByLabel('Ευκαιρίες').selectOption({ label: 'Εισαγωγή κεραμικών' });
+  await sheet.getByLabel('Ανταγωνιστές').selectOption({ label: 'Γάμμα' });
+  await save();
+  await sheetClosed();
+  await page.getByRole('button', { name: 'Νέο', exact: true }).click();
+  await fill('Τίτλος', 'Φήμη για νέο ανταγωνιστή');
+  await save();
+  await sheetClosed();
+  await page.goto(BASE + '#/market');
+  ok(await vis(page.locator('.kv', { hasText: 'Τεκμηριωμένα ευρήματα' }).getByText('1 / 2 (50%)')), 'market: evidence quality 1 of 2 sourced');
+  ok(await vis(page.locator('.posmap').getByText('Άλφα Τρόφιμα')), 'market: positioning map lists competitors');
+
+  const oppId = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('business-os'); r.onsuccess = () => { const q = r.result.transaction('opportunities').objectStore('opportunities').getAll(); q.onsuccess = () => res(q.result[0].id); }; }));
+  await page.goto(BASE + '#/opportunities/' + oppId);
+  ok(await vis(page.locator('.section', { hasText: 'Έρευνα αγοράς' }).getByText('Άνοδος εξαγωγών ελαιολάδου')), 'market: linked trend shown on the opportunity');
+
+  // Deleting a cited source warns and unlinks it everywhere
+  await page.goto(BASE + '#/market/sources');
+  await page.getByRole('button', { name: /ΕΛΣΤΑΤ — Εξαγωγές τροφίμων/ }).click();
+  await sheet.getByRole('button', { name: 'Διαγραφή' }).click();
+  ok(await vis(page.getByText(/Χρησιμοποιείται σε 4 εγγραφές/)), 'market: delete warns source is used by 4 records');
+  await page.locator('.sheet', { hasText: 'Διαγραφή;' }).getByRole('button', { name: 'Διαγραφή' }).click();
+  await page.goto(BASE + '#/market');
+  ok(await vis(page.locator('.kv', { hasText: 'Τεκμηριωμένα ευρήματα' }).getByText('0 / 2 (0%)')), 'market: after deleting the source, the trend is flagged unsourced');
+
   /* ---------------- persistence ---------------- */
+  await page.goto(BASE + '#/');
   await page.reload();
   await page.waitForSelector('h1');
   ok(await vis(page.getByText('Μίσθωση αποθήκης;').first()), 'data persists after reload (IndexedDB)');
@@ -241,7 +345,7 @@ try {
   await ctx.setOffline(false);
 
   /* ---------------- desktop screenshots ---------------- */
-  const routes = ['', 'opportunities', 'finance', 'finance/tools/cashflow', 'deals', 'contacts', 'settings', 'roadmap'];
+  const routes = ['', 'opportunities', 'finance', 'finance/tools/cashflow', 'deals', 'contacts', 'settings', 'roadmap', 'market', 'market/industries', 'market/competitors', 'market/prices', 'market/insights', 'market/sources'];
   if (SHOTS) {
     for (const r of routes.slice(0, 3)) {
       await page.goto(BASE + '#/' + r);
@@ -265,7 +369,9 @@ try {
     const dealId = backup.data.deals[0].id;
     const oppId = backup.data.opportunities[0].id;
     const contactId = backup.data.contacts[0].id;
-    for (const r of [...routes, `deals/${dealId}`, `opportunities/${oppId}`, `contacts/${contactId}`]) {
+    const compId = backup.data.competitors[0].id;
+    const indId = backup.data.industries[0].id;
+    for (const r of [...routes, `deals/${dealId}`, `opportunities/${oppId}`, `contacts/${contactId}`, `market/competitors/${compId}`, `market/industries/${indId}`]) {
       await m.goto(BASE + '#/' + r);
       await m.waitForTimeout(350);
       const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

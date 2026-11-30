@@ -13,16 +13,19 @@ index.html ─ main.tsx ─ App (shell, hash router)
    finance                                          downloadFile, exportCsv
    deals
    relationships
+   market
    settings, roadmap
           │
           ▼
    core/  ── store.ts (repository: cache + validation + activity log + cascades)
           ── schema.ts (one declarative schema per collection)
+          ── references.ts (declarative links + delete rules → planDelete)
           ── db.ts (IndexedDB backend | memory backend)
           ── backup.ts (JSON backup, AES-GCM encryption, validation, merge)
           ── csv.ts (schema-driven CSV, two dialects)
           ── money.ts, util.ts, types.ts
    finance/ ─ calc.ts, deal.ts, scoring.ts, ledger.ts (pure functions, fully tested)
+   market/  ─ analysis.ts (price benchmark, evidence quality, landscape; pure, tested)
 ```
 
 Dependencies flow downward only: `finance/` and `core/` never import from `ui/` or `modules/`.
@@ -52,9 +55,16 @@ prototype pollution in storage).
 ### 4. Repository with write-through cache
 `Store` loads every collection once at start-up (personal-scale data), serves synchronous reads to
 React via `useSyncExternalStore`, and on writes: validate → persist (IndexedDB transaction) →
-update cache → notify. The UI never shows unsaved data. Deletes clean up dependants (a contact's
-interactions and follow-ups are deleted; references from deals/transactions are cleared, because
-the money still happened).
+update cache → notify. The UI never shows unsaved data.
+
+### 4b. Declarative referential integrity (added in Phase 2)
+Every link between collections is one line in `core/references.ts` with its delete rule:
+`cascade` (a contact's interactions and follow-ups go with it), `nullify` (a transaction keeps
+existing without its deal — the money still happened), `remove` (an insight drops a deleted source
+from its list), or `listref` (a price observation's source is cleared). `planDelete` is a pure
+function that turns a delete into the exact deletes/updates (following cascades recursively and
+merging several changes to the same record); the store applies the plan. Adding a module means
+adding rules, not editing delete code. `countReferrers` powers "used by N records" warnings.
 
 ### 5. Hash routing
 `#/deals/<id>` works on any static host with no rewrite rules (GitHub Pages, Netlify, Cloudflare
@@ -103,18 +113,30 @@ Chart colours come from a CVD-validated categorical pair.
 | `followups` | Dated follow-up actions per contact |
 | `priorities` | Today / week / month priorities (Command Center) |
 | `decisions` | Pending decisions and the decision journal |
+| `sources` | Research sources with type, dates and reliability (Market Intelligence) |
+| `industries` | Industry profiles |
+| `competitors` | Competitors, positioning, threat, dated price observations, linked opportunities |
+| `insights` | Market trends and commercial insights with sources, confidence, impact, links |
 | `activity` | Last 500 create/update/delete/import/restore events |
 | `meta.settings` | Base currency, theme, FX rates, scoring weights, last backup time |
 
-Schema migrations: IndexedDB `DB_VERSION` + additive `onupgradeneeded`; backups carry a `format`
-number and files from a newer format are refused rather than half-imported.
+Schema migrations: IndexedDB `DB_VERSION` (now 2) + additive `onupgradeneeded`; new fields get
+defaults through the schema when old records are read or restored (e.g. `opportunities.industryId`
+→ `null`). Backups carry a `format` number (now 2); older formats restore, newer formats are refused
+rather than half-imported.
+
+New field types in Phase 2: `url` (only http/https; bare domains get `https://`) and `reflist`
+(deduplicated list of ids, exported to CSV as `id1; id2`).
 
 ## Testing
 
-* `npm test` — 53 unit tests: every formula, number/date parsing, schema validation, CSV round
+* `npm test` — 69 unit tests: every formula, number/date parsing, schema validation, CSV round
   trips in both dialects, IndexedDB persistence across instances, cascade deletes, backup
-  replace/merge, encryption and wrong-passphrase handling.
+  replace/merge, encryption and wrong-passphrase handling; market price benchmark, quantiles,
+evidence quality, URL safety, reference rules and backward-compatible backups.
 * `npm run e2e` — browser test of the production build (Playwright Chromium): data entry in all
   five modules with exact expected figures, reload persistence, CSV export → re-import,
-  backup → erase → restore, encrypted backup, focus stability while typing, and no horizontal
-  overflow on an iPhone-sized screen in light and dark mode.
+  backup → erase → restore, encrypted backup, focus stability while typing, a full market
+  research flow (sources, industry, competitors with prices, benchmark figures, insights, linking,
+  source deletion), offline launch, and no horizontal overflow on an iPhone-sized screen in light
+  and dark mode, plus a fake-clock regression test for form focus (85 checks).

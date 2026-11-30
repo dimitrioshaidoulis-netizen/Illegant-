@@ -8,7 +8,7 @@ import { memoryBackend, openIndexedDb } from './db';
 import { Store, ValidationError } from './store';
 import { buildBackup, encryptBackup, decryptBackup, parseBackup, restore, mergeData, isEncrypted } from './backup';
 import { DEFAULT_RATINGS } from '../finance/scoring';
-import type { Contact, Deal } from './types';
+import { COLLECTIONS, type Contact, type Deal } from './types';
 
 describe('money', () => {
   it('parses Greek and international notation', () => {
@@ -176,7 +176,7 @@ describe('backup & restore', () => {
   it('merge keeps the newer version of each record', () => {
     const cur = { priorities: [{ id: '1', updatedAt: '2026-01-02', title: 'cur' }, { id: '2', updatedAt: '2026-01-01', title: 'cur2' }] } as never;
     const inc = { priorities: [{ id: '1', updatedAt: '2026-01-01', title: 'old' }, { id: '2', updatedAt: '2026-01-05', title: 'new2' }, { id: '3', updatedAt: '2026-01-01', title: 'added' }] } as never;
-    const empty = (o: Record<string, unknown>) => ({ opportunities: [], transactions: [], calculations: [], deals: [], contacts: [], interactions: [], followups: [], priorities: [], decisions: [], ...o });
+    const empty = (o: Record<string, unknown>) => ({ ...Object.fromEntries(COLLECTIONS.map((c) => [c, []])), ...o });
     const m = mergeData(empty(cur) as never, empty(inc) as never);
     expect(m.priorities.map((p) => p.title).sort()).toEqual(['added', 'cur', 'new2']);
   });

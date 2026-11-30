@@ -1,4 +1,5 @@
 /** Greek labels for enumerations — the single source for UI wording of stored codes. */
+import type { Confidence, IndustryStatus, InsightKind, Positioning, SourceKind, TrendDirection } from '../core/types';
 import type { CalculatorKind, ContactKind, DealStatus, InteractionChannel, OpportunityRatings, OpportunityStatus, PriorityHorizon } from '../core/types';
 
 export const OPPORTUNITY_STATUS: Record<OpportunityStatus, string> = {
@@ -40,8 +41,21 @@ export const CALCULATOR: Record<CalculatorKind, string> = {
 export const COLLECTION_LABEL: Record<string, string> = {
   opportunities: 'Ευκαιρίες', transactions: 'Κινήσεις', calculations: 'Υπολογισμοί', deals: 'Συμφωνίες', contacts: 'Επαφές',
   interactions: 'Επικοινωνίες', followups: 'Υπενθυμίσεις', priorities: 'Προτεραιότητες', decisions: 'Αποφάσεις', system: 'Σύστημα',
+  sources: 'Πηγές', industries: 'Κλάδοι', competitors: 'Ανταγωνιστές', insights: 'Τάσεις & ευρήματα',
 };
 
 export const ACTION_LABEL: Record<string, string> = {
   create: 'Δημιουργία', update: 'Ενημέρωση', delete: 'Διαγραφή', import: 'Εισαγωγή', restore: 'Επαναφορά',
 };
+
+/* ---------- Market Intelligence ---------- */
+
+export const SOURCE_KIND: Record<SourceKind, string> = {
+  website: 'Ιστότοπος', report: 'Έκθεση / μελέτη', statistics: 'Στατιστικά', news: 'Ειδήσεις', interview: 'Συνέντευξη', observation: 'Επιτόπια παρατήρηση', other: 'Άλλο',
+};
+export const RELIABILITY_HINT = ['', 'Ανεπιβεβαίωτη', 'Αδύναμη', 'Μέτρια', 'Καλή', 'Επίσημη / ελεγμένη'];
+export const INDUSTRY_STATUS: Record<IndustryStatus, string> = { watching: 'Παρακολούθηση', researching: 'Έρευνα', active: 'Δραστηριοποίηση', archived: 'Αρχείο' };
+export const POSITIONING: Record<Positioning, string> = { unknown: 'Άγνωστη', budget: 'Οικονομική', mid: 'Μεσαία', premium: 'Ανώτερη', luxury: 'Πολυτελής' };
+export const INSIGHT_KIND: Record<InsightKind, string> = { trend: 'Τάση', insight: 'Εύρημα' };
+export const DIRECTION: Record<TrendDirection, string> = { rising: 'Ανοδική', stable: 'Σταθερή', declining: 'Πτωτική', na: '—' };
+export const CONFIDENCE: Record<Confidence, string> = { low: 'Χαμηλή', medium: 'Μέτρια', high: 'Υψηλή' };

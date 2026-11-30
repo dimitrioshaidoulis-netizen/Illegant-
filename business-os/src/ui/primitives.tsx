@@ -248,8 +248,14 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
     const prevOverflow = body.style.overflow;
     body.style.overflow = 'hidden';
     const t = window.setTimeout(() => {
-      const first = ref.current?.querySelector<HTMLElement>('input:not([type=hidden]),select,textarea');
-      (first ?? ref.current)?.focus({ preventScroll: true });
+      const el = ref.current;
+      // Never move focus if the user is already working inside the sheet — a late timer would
+      // otherwise redirect their typing into the first field (found by the deal stress test).
+      if (!el || el.contains(document.activeElement)) return;
+      // On touch screens focus the dialog itself (screen readers announce it; no surprise keyboard).
+      const fine = window.matchMedia('(pointer: fine)').matches;
+      const first = fine ? el.querySelector<HTMLElement>('input:not([type=hidden]),select,textarea') : null;
+      (first ?? el).focus({ preventScroll: true });
     }, 60);
     const onKey = (e: KeyboardEvent) => {
       // Only the topmost sheet reacts (a confirmation can open above a form).
@@ -389,4 +395,42 @@ export function useBusy(): [boolean, <T>(fn: () => Promise<T>) => Promise<T | un
     }
   };
   return [busy, run];
+}
+
+/* ---------------- Multi-select (chips + add menu) ---------------- */
+
+/**
+ * Picks several items from a list: selected items are removable chips; a native <select>
+ * adds more (works well with the iPhone picker and screen readers).
+ */
+export function ChipPicker({ label, options, value, onChange, empty = 'Καμία επιλογή', hint }: { label: string; options: { value: string; label: string }[]; value: string[]; onChange: (v: string[]) => void; empty?: string; hint?: ReactNode }) {
+  const id = useId();
+  const byId = new Map(options.map((o) => [o.value, o.label]));
+  const remaining = options.filter((o) => !value.includes(o.value));
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>{label}</label>
+      {value.length > 0 && (
+        <div className="chips">
+          {value.map((v) => (
+            <span key={v} className="chip chip-picked">
+              <span className="chip-text">{byId.get(v) ?? 'Διαγραμμένο'}</span>
+              <button type="button" aria-label={`Αφαίρεση: ${byId.get(v) ?? v}`} onClick={() => onChange(value.filter((x) => x !== v))}><Icon name="close" size={14} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+      {options.length === 0 ? (
+        <p className="field-hint">{empty}</p>
+      ) : (
+        <div className="select-wrap">
+          <select id={id} className="input select" value="" disabled={!remaining.length} onChange={(e) => e.target.value && onChange([...value, e.target.value])}>
+            <option value="">{remaining.length ? 'Προσθήκη…' : 'Όλα επιλεγμένα'}</option>
+            {remaining.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+      )}
+      {hint && <p className="field-hint">{hint}</p>}
+    </div>
+  );
 }

@@ -9,6 +9,7 @@
  */
 import { memoryBackend, type StorageBackend } from './db';
 import { validate } from './schema';
+import { planDelete } from './references';
 import { DEFAULT_WEIGHTS } from '../finance/scoring';
 import { DEFAULT_CURRENCY } from './money';
 import { nowIso, uuid } from './util';
@@ -124,32 +125,17 @@ export class Store {
   }
 
   /**
-   * Deletes a record and cleans up what depends on it:
-   *  - contact → its interactions & follow-ups are deleted; references in deals/transactions are cleared
-   *  - deal    → references in transactions are cleared (the money still happened)
+   * Deletes a record and cleans up what depends on it, following the declarative rules in
+   * core/references.ts (cascade / nullify / remove-from-list).
    */
   async remove(c: CollectionName, id: string): Promise<void> {
     const existing = this.get(c, id);
     if (!existing) return;
     const label = labelOf(existing);
-    const now = nowIso();
-    const updates: Partial<Record<CollectionName, { id: string }[]>> = {};
-    const deletes: Partial<Record<CollectionName, string[]>> = { [c]: [id] };
-
-    if (c === 'contacts') {
-      deletes.interactions = this.data.interactions.filter((x) => x.contactId === id).map((x) => x.id);
-      deletes.followups = this.data.followups.filter((x) => x.contactId === id).map((x) => x.id);
-      updates.deals = this.data.deals
-        .filter((d) => d.supplierId === id || d.buyerId === id)
-        .map((d) => ({ ...d, supplierId: d.supplierId === id ? null : d.supplierId, buyerId: d.buyerId === id ? null : d.buyerId, updatedAt: now }));
-      updates.transactions = this.data.transactions.filter((t) => t.contactId === id).map((t) => ({ ...t, contactId: null, updatedAt: now }));
-    }
-    if (c === 'deals') {
-      updates.transactions = this.data.transactions.filter((t) => t.dealId === id).map((t) => ({ ...t, dealId: null, updatedAt: now }));
-    }
+    const { deletes, updates } = planDelete(this.data, c, id, nowIso());
 
     for (const [store, ids] of Object.entries(deletes)) if (ids?.length) await this.backend.delete(store as CollectionName, ids);
-    const nonEmpty = Object.fromEntries(Object.entries(updates).filter(([, v]) => v && v.length));
+    const nonEmpty = updates as Partial<Record<CollectionName, { id: string }[]>>;
     if (Object.keys(nonEmpty).length) await this.backend.putMany(nonEmpty);
 
     for (const [store, ids] of Object.entries(deletes)) {

@@ -15,7 +15,7 @@ import { DEFAULT_WEIGHTS } from '../finance/scoring';
 import { COLLECTIONS, type Activity, type CollectionMap, type CollectionName, type Settings } from './types';
 
 export const BACKUP_APP = 'business-os';
-export const BACKUP_FORMAT = 1;
+export const BACKUP_FORMAT = 2; // 2: adds Market Intelligence collections; format-1 files still restore
 const PBKDF2_ITERATIONS = 310_000;
 
 type Data = { [K in CollectionName]: CollectionMap[K][] };
@@ -173,8 +173,8 @@ export function parseBackup(raw: unknown): ParsedBackup {
 export function mergeData(current: Data, incoming: Data): Data {
   const out = {} as Data;
   for (const c of COLLECTIONS) {
-    const map = new Map<string, { id: string; updatedAt: string }>((current[c] as { id: string; updatedAt: string }[]).map((x) => [x.id, x]));
-    for (const rec of incoming[c] as { id: string; updatedAt: string }[]) {
+    const map = new Map<string, { id: string; updatedAt: string }>(((current[c] ?? []) as { id: string; updatedAt: string }[]).map((x) => [x.id, x]));
+    for (const rec of (incoming[c] ?? []) as { id: string; updatedAt: string }[]) {
       const ex = map.get(rec.id);
       if (!ex || rec.updatedAt > ex.updatedAt) map.set(rec.id, rec);
     }

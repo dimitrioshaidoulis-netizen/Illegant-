@@ -472,6 +472,31 @@ input[type='date']::-webkit-date-and-time-value { text-align: left; }
 .calc-results .section > .chart { margin-top: 10px; }
 .live-metrics { background: var(--surface-2); border-radius: var(--radius-sm); padding: 2px 0; box-shadow: inset 0 0 0 1px var(--line); }
 
+/* ---------- market intelligence ---------- */
+.callout-info { background: var(--accent-soft); color: var(--text); margin: 0; }
+.section > .callout-info { margin-top: 10px; }
+.chip-picked { padding: 0 4px 0 12px; background: var(--accent-soft); box-shadow: none; color: var(--accent); max-width: 100%; }
+.chip-picked .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-picked button { width: 24px; height: 24px; border: 0; background: none; color: inherit; display: grid; place-items: center; border-radius: 50%; cursor: pointer; flex: none; }
+.chip-picked button:hover { background: var(--accent-soft); }
+.chip-link { height: 26px; font-size: 13px; color: var(--text); }
+.chip-link:hover { text-decoration: none; box-shadow: inset 0 0 0 1px var(--accent); }
+.citations { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.citations li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; }
+.trend-arrow { color: var(--accent); font-weight: 700; }
+.posmap th, .posmap td { vertical-align: top; white-space: normal; }
+.posmap thead th { text-align: left; min-width: 110px; }
+.posmap tbody th { white-space: nowrap; font-size: 13px; }
+.posmap-cell { display: flex; flex-wrap: wrap; gap: 4px; min-height: 26px; }
+.range { position: relative; height: 54px; margin: 6px 22px 6px; }
+.range-track { position: absolute; left: 0; right: 0; top: 26px; height: 2px; background: var(--line-strong); border-radius: 1px; }
+.range-iqr { position: absolute; top: 20px; height: 14px; background: var(--accent-soft); border-radius: 4px; box-shadow: inset 0 0 0 1px var(--accent); }
+.range-median { position: absolute; top: 16px; width: 2px; height: 22px; background: var(--accent); transform: translateX(-1px); border-radius: 1px; }
+.range-dot { position: absolute; top: 23px; width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); box-shadow: 0 0 0 2px var(--surface); transform: translateX(-50%); }
+.range-mine { position: absolute; top: 10px; width: 2px; height: 34px; background: var(--pos); transform: translateX(-1px); }
+.range-mine span { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 650; color: var(--pos); white-space: nowrap; }
+.range-card { padding: 4px 0; margin-bottom: 10px; }
+
 /* ---------- onboarding, roadmap ---------- */
 .onboard { background: var(--surface); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); padding: 22px 24px; }
 .onboard-title { font: 650 20px/1.3 var(--font-display); letter-spacing: -0.018em; margin-bottom: 6px; }
@@ -518,14 +543,14 @@ input[type='date']::-webkit-date-and-time-value { text-align: left; }
   .toasts { bottom: calc(var(--tabbar) + var(--safe-b) + 14px); }
 
   .tabbar {
-    display: grid; grid-template-columns: repeat(5, 1fr);
+    display: grid; grid-template-columns: repeat(6, 1fr);
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     height: calc(var(--tabbar) + var(--safe-b)); padding-bottom: var(--safe-b);
     background: color-mix(in srgb, var(--surface) 82%, transparent);
     backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
     border-top: 0.5px solid var(--line-strong);
   }
-  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-3); font-size: 10.5px; font-weight: 560; letter-spacing: 0; }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-3); font-size: 10px; font-weight: 560; letter-spacing: -0.01em; min-width: 0; white-space: nowrap; overflow: hidden; }
   .tabbar a:hover { text-decoration: none; }
   .tabbar a.active { color: var(--accent); }
 
@@ -559,4 +584,9 @@ input[type='date']::-webkit-date-and-time-value { text-align: left; }
   .sidebar, .tabbar, .page-actions, .toolbar, .toasts { display: none !important; }
   .main { margin: 0; }
   body { background: #fff; }
+}
+
+/* Six tab labels on the narrowest phones (320 px, e.g. 1st-gen iPhone SE) */
+@media (max-width: 359px) {
+  .tabbar a { font-size: 8.5px; letter-spacing: -0.02em; }
 }

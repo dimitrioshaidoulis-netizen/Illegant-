@@ -1,4 +1,4 @@
-import { useForm } from '../../app/hooks';
+import { useCollection, useForm } from '../../app/hooks';
 import { deleteRecord, numStr, saveRecord } from '../../app/actions';
 import type { Opportunity, OpportunityRatings, OpportunityStatus } from '../../core/types';
 import { CRITERIA, DEFAULT_RATINGS } from '../../finance/scoring';
@@ -22,7 +22,9 @@ export function OpportunityForm({ editing, onClose, onSaved }: { editing: Opport
     riskNotes: editing?.riskNotes ?? '',
     sources: editing?.sources ?? '',
     tags: (editing?.tags ?? []).join(', '),
+    industryId: editing?.industryId ?? '',
   });
+  const industries = useCollection('industries');
   const v = f.values;
   const setRating = (k: keyof OpportunityRatings, n: number) => f.set('ratings', { ...v.ratings, [k]: n } as OpportunityRatings);
   const save = async () => {
@@ -48,6 +50,9 @@ export function OpportunityForm({ editing, onClose, onSaved }: { editing: Opport
           <TextInput label="Κλάδος" value={v.industry} onChange={(x) => f.set('industry', x)} />
           <Select label="Κατάσταση" value={v.status} onChange={(x) => f.set('status', x)} options={Object.entries(OPPORTUNITY_STATUS).map(([value, label]) => ({ value: value as OpportunityStatus, label }))} />
         </div>
+        {industries.length > 0 && (
+          <Select label="Συνδεδεμένος κλάδος (Αγορά)" value={v.industryId} onChange={(x) => { f.set('industryId', x); const ind = industries.find((i) => i.id === x); if (ind && !v.industry) f.set('industry', ind.name); }} options={[{ value: '', label: '—' }, ...industries.map((i) => ({ value: i.id, label: i.name }))]} hint="Φέρνει στη σελίδα της ευκαιρίας τους ανταγωνιστές και τα ευρήματα του κλάδου." />
+        )}
         <TextArea label="Περιγραφή" value={v.description} onChange={(x) => f.set('description', x)} />
 
         <fieldset className="fieldset">

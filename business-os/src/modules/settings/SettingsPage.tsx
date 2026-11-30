@@ -174,7 +174,7 @@ function RestoreSheet({ parsed, name, onClose }: { parsed: ParsedBackup; name: s
 
 /* ---------------- CSV ---------------- */
 
-const CSV_COLLECTIONS: CollectionName[] = ['transactions', 'contacts', 'opportunities', 'deals', 'interactions', 'followups', 'priorities', 'decisions'];
+const CSV_COLLECTIONS: CollectionName[] = ['transactions', 'contacts', 'opportunities', 'deals', 'interactions', 'followups', 'priorities', 'decisions', 'industries', 'competitors', 'insights', 'sources'];
 
 function CsvSection() {
   const [coll, setColl] = useState<CollectionName>('transactions');

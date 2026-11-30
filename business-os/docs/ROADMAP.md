@@ -13,11 +13,22 @@ Status legend: ✅ implemented in 1.0 · 🔜 next phase · 🗓 planned
 | Deal Intelligence | Purchase/selling price, quantity, transport, itemised extra expenses, percent/fixed commission, net profit, margin, ROI on capital, break-even price, automatic warnings, risk level and notes, negotiation notes, supplier/buyer links, duplicate deal, post to ledger |
 | Relationship Management | Five contact types, communication history timeline, follow-ups with quick dates, linked deals and transactions, call/email shortcuts, CSV |
 
-## Phase 2 — Market Intelligence & depth 🔜
+## Phase 2 — Market Intelligence ✅
 
-* **Market Intelligence:** industries, competitor database (pricing, positioning, strengths /
-  weaknesses), market trends and commercial insights — every entry tied to a user-recorded source;
-  no fabricated or scraped data. Link competitors and research to opportunities.
+* Research sources with type, dates and reliability; every trend/insight cites sources and is
+  flagged when it doesn't, or when it is older than 12 months.
+* Industry profiles; competitor database (positioning, channels, offering, strengths, weaknesses,
+  threat); dated competitor price observations with sources.
+* Price benchmark: latest price per competitor, FX and VAT normalisation, median & quartiles,
+  position of your own price. Competition map (positioning × threat).
+* Links to opportunities (industry, competitors, insights) shown on the opportunity page.
+* Declarative referential integrity for all collections. Details: `docs/MARKET.md`.
+
+Still open from the original Phase 2 list (moved to Phase 2b):
+* Periodic "re-check" reminders for stale prices and insights; local attachments for sources.
+
+## Phase 2b — Depth in existing modules 🔜
+
 * Finance: budgets per category with variance, recurring transactions, VAT per transaction
   (net / VAT / gross), simple P&L by month and quarter, receivables/payables.
 * Deals: multiple line items per deal, separate purchase and sale currencies with locked rate,

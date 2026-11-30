@@ -43,6 +43,7 @@ function cellFor(spec: FieldSpec | undefined, value: unknown, dialect: CsvDialec
     case 'bool':
       return value ? 'true' : 'false';
     case 'tags':
+    case 'reflist':
       return guardText((value as string[]).join('; '));
     case 'list':
     case 'numrecord':

@@ -1,3 +1,40 @@
+# Quality control
+
+## Phase 2 — Market Intelligence (1.1)
+
+| Check | Result |
+|---|---|
+| Type-check | ✅ no errors |
+| Unit tests | ✅ 69 / 69 (16 new: benchmark, quantiles vs Excel, VAT/FX normalisation, evidence quality, staleness, URL safety, reflist/price-list CSV round trips, delete rules, format-1 backup compatibility) |
+| End-to-end | ✅ 85 / 85 checks, stable across repeated runs (15 new market checks, overflow checks on 8 new screens in light & dark, autofocus regression check) |
+| Dependencies | no new dependencies |
+
+Verified through the UI: `javascript:` links rejected; bare domains stored as `https://`;
+prices 8 / 10 / 14 → median 10,00 €, quartiles 9,00 / 12,00 €; own price 11 → +10 %, middle 50 %;
+net-of-VAT median 8,06 €; evidence 1 / 2 sourced → after deleting the cited source the app warns
+"used by 4 records", unlinks it, and reports 0 / 2; linked trend appears on the opportunity.
+
+### Bug found and fixed in Phase 2: forms could drop typed values
+Intermittent e2e failures on the deal figures were traced (with a 20-run stress test of the deal
+form) to a real bug, not test timing: the form sheet autofocused its first field on a 60 ms timer,
+and when the timer fired after the user had already moved to another field, focus jumped back and
+the next keystrokes landed in the first field (e.g. transport cost stayed 0 and "150" was appended
+to the title). Before the fix 4 / 20 stress runs saved wrong values; after it 0 / 40.
+Fix: the sheet never moves focus once focus is inside it, and on touch screens it focuses the
+dialog rather than a field. A fake-clock e2e check reproduces the old behaviour deterministically
+(it fails on the old code and passes on the fix). The Phase 1 report below attributed these
+failures to "test-timing races"; that diagnosis was wrong and is corrected here.
+
+Refactor: delete clean-up moved from hand-written code to the declarative rule table; all Phase 1
+cascade tests pass unchanged.
+
+Phase 2 limitations
+* Item matching in the price benchmark is by text; use consistent item names across competitors.
+* Units/pack sizes are not normalised (compare "1L" with "1L"); put the size in the item name.
+* VAT conversion uses one rate per comparison.
+* No automatic reminders to refresh stale prices/insights yet (they are flagged, not scheduled).
+* The mobile tab bar now has six items; labels are at the minimum comfortable size on a 375 px phone.
+
 # Phase 1 quality control — 1.0 Foundation
 
 Date: 2026-11-30 · Build: production (`npm run build`), 114.5 KB JS + 7.3 KB CSS gzipped.
@@ -8,7 +45,7 @@ Date: 2026-11-30 · Build: production (`npm run build`), 114.5 KB JS + 7.3 KB CS
 |---|---|
 | Type-check (`tsc -b`, strict) | ✅ no errors |
 | Unit tests (`npm test`) | ✅ 53 / 53 passed |
-| End-to-end (`npm run e2e`, Chromium, production build) | ✅ 53 / 53 checks passed (stable across repeated runs after fixing two test-timing races) |
+| End-to-end (`npm run e2e`, Chromium, production build) | ✅ 53 / 53 checks passed (intermittent deal-figure failures were later traced to a real focus bug — fixed in Phase 2, see above) |
 | Dependency audit (`npm audit --omit=dev`) | ✅ 0 vulnerabilities (runtime deps: react, react-dom) |
 
 ### Financial calculations verified
